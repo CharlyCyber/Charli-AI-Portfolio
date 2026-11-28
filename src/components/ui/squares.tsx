@@ -141,7 +141,10 @@ export default function Squares({
       }
       const tier = refineTierWithGL(renderer.getContext());
       const maxDpr = tier === 'low' ? 1 : tier === 'mid' ? 1.25 : 1.5;
-      renderer.setSize(w, h);
+      /* updateStyle=false: el tamaño visible lo dicta squares.css
+         (100 % × 100 %), así un cambio mínimo de alto solo estira el
+         lienzo en vez de obligar a reconstruir la escena. */
+      renderer.setSize(w, h, false);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
       mount.appendChild(renderer.domElement);
 
@@ -409,6 +412,19 @@ export default function Squares({
       const nextW = width ?? mount.clientWidth;
       const nextH = height ?? mount.clientHeight;
       if (Math.abs(nextW - lastW) < 2 && Math.abs(nextH - lastH) < 2) return;
+      /* CHARLI v1.52: los cambios mínimos de SOLO alto (< 10 %, p. ej.
+         el texto del bloque al cambiar de idioma) no reconstruyen la
+         escena — crear un WebGLRenderer nuevo y compilar shaders
+         congelaba el sitio. El lienzo se estira por CSS y el
+         raycasting sigue exacto (normaliza con el rect real). */
+      if (
+        Math.abs(nextW - lastW) < 2 &&
+        lastH > 0 &&
+        Math.abs(nextH - lastH) / lastH < 0.1
+      ) {
+        window.clearTimeout(resizeTimer);
+        return;
+      }
       window.clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(() => {
         if (disposed || !cleanupScene) return;

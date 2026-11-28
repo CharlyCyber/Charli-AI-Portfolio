@@ -97,6 +97,23 @@ export function SpecialText({
 
   const stepMs = Math.max(1, speed);
 
+  /* v1.52 — cambio de idioma fluido: visibilidad PERSISTENTE (pool
+     compartido, 1 observador) para decidir si un cambio de texto se
+     anima. Al cambiar de idioma, solo los textos que están en
+     pantalla repiten el decode; los de fuera de pantalla reciben el
+     texto nuevo al instante (antes ~150 instancias re-animaban a la
+     vez, escribiendo textContent en cada paso y forzando layouts). */
+  const visibleRef = useRef(false);
+  const shownTextRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    return observeIntersection(el, (visible) => {
+      visibleRef.current = visible;
+    });
+  }, []);
+
   useEffect(() => {
     if (!inView) return;
     const el = containerRef.current;
@@ -136,6 +153,19 @@ export function SpecialText({
      (performance.now) y solo escribe cuando avanza `step`. */
   useEffect(() => {
     if (!hasStarted || text.length === 0) return;
+
+    /* Cambio de texto (idioma) fuera de pantalla: sin animación */
+    if (
+      shownTextRef.current !== null &&
+      shownTextRef.current !== text &&
+      !visibleRef.current
+    ) {
+      const el = containerRef.current;
+      if (el) el.textContent = text;
+      shownTextRef.current = text;
+      return;
+    }
+    shownTextRef.current = text;
 
     const t0 = performance.now();
     const totalSteps = text.length * 4; // fase1 (len*2) + fase2 (len*2)

@@ -1,7 +1,7 @@
 "use client";
 
 import { Globe } from "lucide-react";
-import { LANGS, setLang, useLang, type Lang } from "@/lib/i18n";
+import { LANGS, useLangSwitch, type Lang } from "@/lib/i18n";
 
 /* Selector de idioma del hero (ES por defecto · EN). Píldora
    segmentada que hereda los colores del hero (--sh-fg / --sh-bg);
@@ -12,7 +12,7 @@ const LABELS: Record<Lang, { short: string; full: string }> = {
 };
 
 export function LangSwitch({ className = "" }: { className?: string }) {
-  const lang = useLang();
+  const { selected: lang, choose } = useLangSwitch();
   return (
     <div
       role="group"
@@ -29,7 +29,7 @@ export function LangSwitch({ className = "" }: { className?: string }) {
           aria-label={LABELS[l].full}
           title={LABELS[l].full}
           data-active={lang === l ? "1" : undefined}
-          onClick={() => setLang(l)}
+          onClick={() => choose(l)}
           className="sh-lang-btn"
         >
           {LABELS[l].short}
