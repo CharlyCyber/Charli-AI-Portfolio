@@ -28,6 +28,11 @@ const SERVICES = [
   "Investigación y redacción",
 ];
 
+/* Plantilla de brief (≈2 minutos) que se abre ya redactada en WhatsApp. */
+const BRIEF_TEXT = encodeURIComponent(
+  "Hola Charli, este es mi brief:\n1) Negocio / marca:\n2) Qué necesito:\n3) Objetivo:\n4) Referencias (links):\n5) Presupuesto y fecha:"
+);
+
 const CAPS = [
   "Generación visual",
   "Prompting avanzado",
@@ -117,22 +122,49 @@ export function Footer() {
                   </SpecialText>
                 </p>
               </Reveal>
-              <Reveal delay={0.12} className="mt-6">
-                <Magnetic className="inline-block">
+              {/* v1.50 — posicionamiento 100 % asíncrono: sin llamadas;
+                  el brief llega por WhatsApp/Telegram con una plantilla
+                  ya redactada (2 minutos) y el prototipo vivo en 48 h. */}
+              <Reveal delay={0.08} className="mt-5 max-w-xl">
+                <p className="text-[clamp(1.35rem,2.4vw,1.9rem)] font-medium leading-[1.2] tracking-tight">
+                  Cero reuniones innecesarias.
+                </p>
+                <p className="mt-3 text-[15px] leading-relaxed text-white/65">
+                  Envías tu brief en 2 minutos por Telegram/WhatsApp y recibes
+                  un prototipo vivo en 48 h. Trabajo 100 % asíncrono.
+                </p>
+              </Reveal>
+              <Reveal delay={0.12} className="mt-7">
+                <div className="flex flex-wrap items-center gap-3">
+                  <Magnetic className="inline-block">
+                    <FlipGroup>
+                      <a
+                        href={`https://wa.me/5353463755?text=${BRIEF_TEXT}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Enviar brief por WhatsApp"
+                        className="group inline-flex items-center gap-2.5 rounded-full bg-lime px-8 py-4 text-[15px] font-semibold text-ink transition-transform duration-300 hover:scale-[1.04] active:scale-95"
+                      >
+                        <MessageCircle className="size-4" />
+                        <span>{flipWords("Enviar brief")}</span>
+                        <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                      </a>
+                    </FlipGroup>
+                  </Magnetic>
                   <FlipGroup>
                     <a
-                      href="https://wa.me/5353463755?text=Hola%20Charli%2C%20quiero%20empezar%20un%20proyecto"
+                      href="https://t.me/charliAI"
                       target="_blank"
                       rel="noopener noreferrer"
-                      aria-label="Empezar proyecto por WhatsApp directo"
-                      className="group inline-flex items-center gap-2.5 rounded-full bg-lime px-8 py-4 text-[15px] font-semibold text-ink transition-transform duration-300 hover:scale-[1.04] active:scale-95"
+                      aria-label="Enviar brief por Telegram"
+                      className="group inline-flex items-center gap-2.5 rounded-full border border-white/20 px-7 py-4 text-[15px] font-semibold text-white transition-colors duration-300 hover:border-lime hover:text-lime"
                     >
-                      <MessageCircle className="size-4" />
-                      <span>{flipWords("Empezar proyecto")}</span>
+                      <Send className="size-4" />
+                      <span>{flipWords("Telegram")}</span>
                       <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                     </a>
                   </FlipGroup>
-                </Magnetic>
+                </div>
               </Reveal>
             </div>
             <Reveal delay={0.15}>

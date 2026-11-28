@@ -217,6 +217,16 @@
   letter-spacing: -0.01em; padding: 4px 0;
   border-bottom: 1px solid color-mix(in srgb, var(--sh-fg) 30%, transparent);
 }
+/* v1.50 — nota de trabajo asíncrono bajo los CTA del hero */
+.sh-async {
+  display: flex; align-items: center; gap: 8px; margin: 18px 0 0;
+  font-size: 12px; font-weight: 500; letter-spacing: 0.02em; opacity: 0.62;
+}
+.sh-async-dot {
+  width: 6px; height: 6px; border-radius: 999px; flex-shrink: 0;
+  background: #7fae1c;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #7fae1c 22%, transparent);
+}
 .sh-root a:focus-visible { outline: 2px solid var(--sh-fg); outline-offset: 4px; }
 .sh-credit {
   position: absolute; z-index: 2; right: clamp(20px, 3.2cqw, 48px); bottom: 10px;

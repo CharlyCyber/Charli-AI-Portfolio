@@ -15,7 +15,7 @@ clic — anverso foto / reverso logo alien), **Condiciones comerciales** con
 footer con fondo **Squares** 3D, **loader honeycomb 100 % visual** (sin texto),
 efecto flip letra a letra en todas las letras grandes y botones, smooth scroll,
 animaciones scroll-driven, motion graphics en loop y todo el contenido comercial:
-servicios, proyectos, tarifas (CUP/USD) y contacto — íntegramente en español.
+servicios, proyectos, tarifas (USD/CUP) y contacto — íntegramente en español.
 
 > Lenguaje visual inspirado en cosmos.studio · Hero basado en "Liquid Sculpture Hero"
 > (MIT) de [Guglielmo Giannattasio](https://guglielmogiannattasio.it), reimplementado
@@ -28,6 +28,25 @@ servicios, proyectos, tarifas (CUP/USD) y contacto — íntegramente en español
 > del título: adaptación de "Hand Written Title" de KokonotUI (hand-writing-text.tsx) ·
 > FlowingMenu: React Bits (flowing-menu.tsx, con extensión táctil propia) · Squares:
 > React Bits (squares.tsx)
+
+## ✨ Novedades v1.50 — USD por defecto y trabajo 100 % asíncrono
+
+- **Tarifas abre en USD**: la pestaña **Internacional · USD** es ahora la
+  primera y la activa por defecto (Nacional · Cuba (CUP) pasa a segunda).
+  Web & Desarrollo sube a **$350 / $600 / $950 USD** (Básica / Professional /
+  Premium); los importes en CUP no cambian.
+- **Contenido Global pasa de $49 a un plan asíncrono real: $500–900 USD/mes**
+  (Esencial $500 · Pro $900): brief por Telegram/WhatsApp, primera propuesta
+  en 48 h, dirección creativa, 12/20 piezas, 8/12 textos, 4/8 imágenes IA,
+  4/8 vídeos Motion Graphics, entregas semanales y hasta 3 rondas por entrega.
+  La especificación de vídeos se adapta al plan elegido.
+- **Fuera «Reservar llamada»**: el CTA principal del hero es **«Enviar brief»**,
+  con la nota *100 % asíncrono · Cero reuniones · Prototipo vivo en 48 h*.
+  El bloque «¿Tienes un proyecto en mente?» añade el mensaje *«Cero reuniones
+  innecesarias: envías tu brief en 2 minutos por Telegram/WhatsApp y recibes
+  un prototipo vivo en 48 h»* con dos botones: **WhatsApp** (abre una plantilla
+  de brief ya redactada) y **Telegram**. Tarifas incluye el mismo aviso bajo
+  las tarjetas web.
 
 ## ✨ Novedades v1.49 — Cuatro pestañas en Tarifas: Contenido, Automatización y Sistemas
 
