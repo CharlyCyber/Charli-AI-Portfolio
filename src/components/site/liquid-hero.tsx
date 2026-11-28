@@ -44,9 +44,12 @@ const CONFIG = {
   ],
   body: "Diseño experiencias digitales, sistemas creativos y automatizaciones potenciadas por IA — con la precisión de la ingeniería y el criterio del oficio.",
   /* v1.45: sin sección «Contacto» — el CTA aterriza en «¿Tienes
-     un proyecto en mente?» (footer), cuyo botón es WhatsApp directo */
-  primaryCta: { label: "Reservar llamada", href: "#proyecto-en-mente" },
+     un proyecto en mente?» (footer), cuyo botón es WhatsApp directo.
+     v1.50: fuera «Reservar llamada» — el trabajo es 100 % asíncrono
+     (brief por mensaje, prototipo vivo en 48 h). */
+  primaryCta: { label: "Enviar brief", href: "#proyecto-en-mente" },
   secondaryCta: { label: "Ver proyectos", href: "#proyectos" },
+  asyncNote: "100 % asíncrono · Cero reuniones · Prototipo vivo en 48 h",
   hint: "Mueve el cursor sobre la forma",
   hintTouch: "Toca la forma",
   hintTilt: "Inclina el móvil para agitar la forma",
@@ -1310,6 +1313,12 @@ export function LiquidHero() {
               </a>
             </FlipGroup>
           </div>
+          <p className="sh-async">
+            <span className="sh-async-dot" aria-hidden="true" />
+            <SpecialText active={loaderDone} delay={0.4} speed={12}>
+              {CONFIG.asyncNote}
+            </SpecialText>
+          </p>
         </div>
       </div>
 

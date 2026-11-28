@@ -44,7 +44,7 @@ type Tier = {
 const INTERNATIONAL: Tier[] = [
   {
     name: "Landing Básica",
-    price: "$250",
+    price: "$350",
     currency: "USD",
     features: [
       "Diseño personalizado esencial",
@@ -56,7 +56,7 @@ const INTERNATIONAL: Tier[] = [
   },
   {
     name: "Landing Professional",
-    price: "$400",
+    price: "$600",
     currency: "USD",
     features: [
       "Diseño personalizado",
@@ -70,7 +70,7 @@ const INTERNATIONAL: Tier[] = [
   },
   {
     name: "Landing Premium",
-    price: "$600",
+    price: "$950",
     currency: "USD",
     features: [
       "Experiencia más elaborada",
@@ -236,20 +236,28 @@ const CATEGORIES = [
 
 type Category = (typeof CATEGORIES)[number]["id"];
 
-/* ── 02 · Contenido & Creatividad ───────────────────────────── */
+/* ── 02 · Contenido & Creatividad ───────────────────────────────
+   v1.50: el plan internacional deja de ser una tarifa de entrada
+   ($49) y pasa a ser una suscripción ASÍNCRONA real ($500–$900
+   USD/mes, dos niveles Esencial/Pro). `badge` y `priceNote` son
+   por plan; la especificación de vídeos también depende del plan. */
 type ContentPlan = {
   tag: string;
+  badge: string;
   name: string;
   price: string;
   currency: string;
+  priceNote?: string;
   description: string;
   features: string[];
   ideal: string;
+  videos: string;
 };
 
 const CONTENT_PLANS: Record<CurrencyTab, ContentPlan> = {
   cu: {
     tag: "Plan Nacional",
+    badge: "Tarifa de lanzamiento",
     name: "Impulso Digital",
     price: "9.500",
     currency: "CUP/mes",
@@ -265,29 +273,35 @@ const CONTENT_PLANS: Record<CurrencyTab, ContentPlan> = {
       "1 ronda de ajustes por entrega mensual.",
     ],
     ideal: "tiendas, cafeterías, restaurantes, profesionales y emprendimientos locales.",
+    videos: "2 vídeos al mes por suscripción.",
   },
   intl: {
-    tag: "Plan Internacional",
+    tag: "Plan Internacional · Asíncrono",
+    badge: "100 % asíncrono",
     name: "Contenido Global",
-    price: "49",
+    price: "$500–900",
     currency: "USD/mes",
+    priceNote: "Esencial $500 · Pro $900 — según volumen de piezas y canales.",
     description:
-      "Para emprendedores, marcas personales y pequeñas empresas que necesitan contenido comercial constante y práctico.",
+      "Tu departamento creativo con IA, sin reuniones: envías el brief por Telegram o WhatsApp y recibes entregas semanales listas para publicar.",
     features: [
-      "8 piezas gráficas personalizadas para publicaciones en redes sociales.",
-      "8 adaptaciones al formato vertical de historias.",
-      "4 textos publicitarios breves con llamadas a la acción.",
-      "Calendario mensual de contenido.",
-      "2 imágenes comerciales con IA a partir de referencias de productos proporcionadas.",
-      "2 vídeos verticales sencillos estilo Motion Graphics.",
-      "Hasta 2 rondas de ajustes.",
+      "Flujo 100 % asíncrono: brief en 2 minutos por Telegram/WhatsApp, cero reuniones innecesarias.",
+      "Primera propuesta visual en 48 h tras recibir el brief.",
+      "Dirección creativa + calendario editorial mensual.",
+      "12 (Esencial) o 20 (Pro) piezas gráficas personalizadas, con su adaptación vertical a historias.",
+      "8 (Esencial) o 12 (Pro) textos publicitarios con llamadas a la acción.",
+      "4 (Esencial) u 8 (Pro) imágenes comerciales con IA a partir de tus referencias de producto.",
+      "4 (Esencial) u 8 (Pro) vídeos verticales estilo Motion Graphics.",
+      "Entregas semanales y hasta 3 rondas de ajustes por entrega, todo por mensaje.",
+      "Resumen mensual con aprendizajes y próximos pasos.",
     ],
-    ideal: "marcas personales, emprendedores y pequeñas empresas.",
+    ideal: "marcas personales, ecommerce, agencias y empresas en EE. UU., Europa y Latinoamérica.",
+    videos: "4 (Esencial) u 8 (Pro) vídeos al mes por suscripción.",
   },
 };
 
-const VIDEO_SPEC: [string, string][] = [
-  ["Cantidad", "2 vídeos al mes por suscripción."],
+const videoSpec = (plan: ContentPlan): [string, string][] => [
+  ["Cantidad", plan.videos],
   ["Formato", "vertical 9:16."],
   ["Duración", "6 a 10 segundos cada uno."],
   ["Estilo", "Motion Graphics básico, textos animados, transiciones sencillas y elementos gráficos."],
@@ -358,7 +372,7 @@ function ContenidoPanel({ currency }: { currency: CurrencyTab }) {
           className="relative mx-auto mt-10 w-full max-w-md"
         >
           <span className="absolute -top-3 left-7 z-20 rounded-full bg-lime px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink">
-            <SpecialText inView>Tarifa de lanzamiento</SpecialText>
+            <SpecialText inView>{plan.badge}</SpecialText>
           </span>
           <GradientBlobCard tone="dark" blobDelay={0} className="h-full">
             {/* Misma composición en una columna que las tarjetas
@@ -383,6 +397,11 @@ function ContenidoPanel({ currency }: { currency: CurrencyTab }) {
                   <SpecialText inView delay={0.3}>{plan.currency}</SpecialText>
                 </span>
               </p>
+              {plan.priceNote && (
+                <p className="mt-2.5 text-[12.5px] font-medium text-white/60">
+                  {plan.priceNote}
+                </p>
+              )}
               <p className="mt-4 text-[13.5px] leading-relaxed text-white/75">
                 {plan.description}
               </p>
@@ -422,7 +441,7 @@ function ContenidoPanel({ currency }: { currency: CurrencyTab }) {
       <div className="mt-5 grid gap-5 lg:grid-cols-3">
         <InfoCard title="Especificación de los vídeos" delay={0.08}>
           <ul className="space-y-2.5 text-[13px] leading-relaxed text-ink-soft">
-            {VIDEO_SPEC.map(([k, v]) => (
+            {videoSpec(plan).map(([k, v]) => (
               <li key={k} className="flex gap-2.5">
                 {bulletDot}
                 <span>
@@ -647,7 +666,7 @@ function ServiciosPanel({ data }: { data: ServiceGroup }) {
 
 export function Pricing() {
   const sectionRef = useRef<HTMLElement>(null);
-  const [tab, setTab] = useState<CurrencyTab>("cu");
+  const [tab, setTab] = useState<CurrencyTab>("intl");
   /* v1.49: pestaña de categoría activa (01–04). La de moneda
      (Nacional/CUP · Internacional/USD) se mantiene en la
      cabecera y gobierna tanto Web & Desarrollo como los planes
@@ -693,8 +712,8 @@ export function Pricing() {
             >
               {(
                 [
-                  ["cu", "Nacional · Cuba (CUP)", MapPin],
                   ["intl", "Internacional · USD", Globe2],
+                  ["cu", "Nacional · Cuba (CUP)", MapPin],
                 ] as const
               ).map(([id, label, Icon]) => (
                 <button
@@ -885,6 +904,23 @@ export function Pricing() {
             ))}
           </motion.div>
         </AnimatePresence>
+
+        {/* v1.50 — posicionamiento asíncrono: sin llamadas, el brief
+            llega por mensaje y el prototipo vivo en 48 h. */}
+        <Reveal delay={0.05} className="mt-10">
+          <div className="mx-auto flex max-w-3xl flex-col items-center gap-3 rounded-[24px] border border-black/[0.08] bg-white px-6 py-5 text-center sm:flex-row sm:text-left">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-lime text-ink">
+              <Send className="size-4" />
+            </span>
+            <p className="text-[14px] leading-relaxed text-ink-soft">
+              <strong className="font-semibold text-ink">
+                Trabajo 100 % asíncrono.
+              </strong>{" "}
+              Cero reuniones innecesarias: envías tu brief en 2 minutos por
+              Telegram/WhatsApp y recibes un prototipo vivo en 48 h.
+            </p>
+          </div>
+        </Reveal>
 
         <Reveal delay={0.1} className="mt-8">
           <p className="text-center text-[12.5px] leading-relaxed text-ink-soft">
