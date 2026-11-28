@@ -18,6 +18,8 @@ import { LoopingWords } from "@/components/ui/looping-words-with-gsap";
 import { SpecialText } from "@/components/ui/special-text";
 import { isCoarsePointer, refineTierWithGL } from "@/lib/perf";
 import { useLoaderState } from "./loader-store";
+import { LangSwitch } from "./lang-switch";
+import { useLang, type Lang } from "@/lib/i18n";
 
 /* ══ Configuración ══════════════════════════════════════════════ */
 
@@ -27,38 +29,82 @@ const CONFIG = {
     mobile: "/images/sculpture-mobile-light.webp",
     alt: "Escultura abstracta de filamentos metálicos entrelazados y partículas",
   },
-  eyebrow: "CHARLI AI — Tecnólogo creativo en IA",
-  /* Titular en bucle (réplica del "Looping Words with Selector"
-     de Osmo): las palabras ascienden con easing elástico dentro de
-     una ventana de 3 líneas (vecinas fundidas) y un selector de
-     esquinas negras abraza el ancho de la palabra centrada */
-  headlineWords: [
-    "Portafolio",
-    "IA",
-    "Diseño Web",
-    "Desarrollo",
-    "Diseño Gráfico",
-    "Programación",
-    "No-Code",
-    "Low-Code",
-  ],
-  body: "Diseño experiencias digitales, sistemas creativos y automatizaciones potenciadas por IA — con la precisión de la ingeniería y el criterio del oficio.",
-  /* v1.45: sin sección «Contacto» — el CTA aterriza en «¿Tienes
-     un proyecto en mente?» (footer), cuyo botón es WhatsApp directo.
-     v1.50: fuera «Reservar llamada» — el trabajo es 100 % asíncrono
-     (brief por mensaje, prototipo vivo en 48 h). */
-  primaryCta: { label: "Enviar brief", href: "#proyecto-en-mente" },
-  secondaryCta: { label: "Ver proyectos", href: "#proyectos" },
-  asyncNote: "100 % asíncrono · Cero reuniones · Prototipo vivo en 48 h",
-  hint: "Mueve el cursor sobre la forma",
-  hintTouch: "Toca la forma",
-  hintTilt: "Inclina el móvil para agitar la forma",
-  tiltPill: "Activar movimiento",
-  credit: "motion según guglielmogiannattasio.it",
+  secondaryHref: "#proyectos",
+  primaryHref: "#proyecto-en-mente",
   backdrop: "charli",
   bg: "#EBE9E5",
   fg: "#151514",
 } as const;
+
+/* ══ Textos (v1.51 — ES por defecto · EN) ══════════════════════
+   Titular en bucle (réplica del "Looping Words with Selector" de
+   Osmo): las palabras ascienden con easing elástico dentro de una
+   ventana de 3 líneas y un selector de esquinas negras abraza el
+   ancho de la palabra centrada.
+   v1.45: sin sección «Contacto» — el CTA aterriza en «¿Tienes un
+   proyecto en mente?» (footer), cuyo botón es WhatsApp directo.
+   v1.50: fuera «Reservar llamada» — trabajo 100 % asíncrono. */
+const COPY: Record<Lang, {
+  eyebrow: string;
+  headlineWords: string[];
+  body: string;
+  primaryCta: string;
+  secondaryCta: string;
+  asyncNote: string;
+  hint: string;
+  hintTouch: string;
+  hintTilt: string;
+  tiltPill: string;
+  credit: string;
+  sectionLabel: string;
+}> = {
+  es: {
+    eyebrow: "CHARLI AI — Tecnólogo creativo en IA",
+    headlineWords: [
+      "Portafolio",
+      "IA",
+      "Diseño Web",
+      "Desarrollo",
+      "Diseño Gráfico",
+      "Programación",
+      "No-Code",
+      "Low-Code",
+    ],
+    body: "Diseño experiencias digitales, sistemas creativos y automatizaciones potenciadas por IA — con la precisión de la ingeniería y el criterio del oficio.",
+    primaryCta: "Enviar brief",
+    secondaryCta: "Ver proyectos",
+    asyncNote: "100 % asíncrono · Cero reuniones · Prototipo vivo en 48 h",
+    hint: "Mueve el cursor sobre la forma",
+    hintTouch: "Toca la forma",
+    hintTilt: "Inclina el móvil para agitar la forma",
+    tiltPill: "Activar movimiento",
+    credit: "motion según guglielmogiannattasio.it",
+    sectionLabel: "CHARLI AI — presentación",
+  },
+  en: {
+    eyebrow: "CHARLI AI — AI creative technologist",
+    headlineWords: [
+      "Portfolio",
+      "AI",
+      "Web Design",
+      "Development",
+      "Graphic Design",
+      "Programming",
+      "No-Code",
+      "Low-Code",
+    ],
+    body: "I design digital experiences, creative systems and AI-powered automations — with engineering precision and a craftsman's judgment.",
+    primaryCta: "Send your brief",
+    secondaryCta: "View projects",
+    asyncNote: "100% async · Zero meetings · Live prototype in 48 h",
+    hint: "Move your cursor over the shape",
+    hintTouch: "Tap the shape",
+    hintTilt: "Tilt your phone to shake the shape",
+    tiltPill: "Enable motion",
+    credit: "motion by guglielmogiannattasio.it",
+    sectionLabel: "CHARLI AI — introduction",
+  },
+};
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
@@ -1242,7 +1288,9 @@ export function LiquidHero() {
     };
   }, [onDeviceOrientation]);
 
-  const hint = tiltOn ? CONFIG.hintTilt : isTouch ? CONFIG.hintTouch : CONFIG.hint;
+  const lang = useLang();
+  const t = COPY[lang];
+  const hint = tiltOn ? t.hintTilt : isTouch ? t.hintTouch : t.hint;
 
   return (
     <section
@@ -1260,7 +1308,7 @@ export function LiquidHero() {
         "--sh-body": "'Geist', 'Helvetica Neue', Arial, sans-serif",
         "--sh-h": "100svh",
       } as React.CSSProperties}
-      aria-label="CHARLI AI — presentación"
+      aria-label={t.sectionLabel}
     >
       {/* palabra fantasma detrás de la escultura */}
       <div ref={backdropRef} className="sh-backdrop" aria-hidden="true">
@@ -1287,28 +1335,31 @@ export function LiquidHero() {
         <div className="sh-head">
           <p className="sh-eyebrow">
             <SpecialText active={loaderDone} delay={0.2} speed={14}>
-              {CONFIG.eyebrow}
+              {t.eyebrow}
             </SpecialText>
           </p>
           <h1
             className="sh-h1 sh-h1--loop"
-            aria-label="Portafolio · IA · Diseño Web · Desarrollo · Diseño Gráfico · Programación · No-Code · Low-Code"
+            aria-label={t.headlineWords.join(" · ")}
           >
-            <LoopingWords words={CONFIG.headlineWords} active={loaderDone} />
+            {/* key por idioma: reinicia la línea de tiempo GSAP y
+                vuelve a medir el selector con las palabras nuevas */}
+            <LoopingWords key={lang} words={t.headlineWords} active={loaderDone} />
           </h1>
         </div>
         <div className="sh-aside">
-          <p className="sh-body">{CONFIG.body}</p>
+          <LangSwitch />
+          <p className="sh-body">{t.body}</p>
           <div className="sh-ctas">
             <FlipGroup>
-              <a href={CONFIG.primaryCta.href} className="sh-btn">
-                <span>{flipWords(CONFIG.primaryCta.label)}</span>
+              <a href={CONFIG.primaryHref} className="sh-btn">
+                <span>{flipWords(t.primaryCta)}</span>
                 <ArrowRight className="size-4" strokeWidth={2} />
               </a>
             </FlipGroup>
             <FlipGroup>
-              <a href={CONFIG.secondaryCta.href} className="sh-txt">
-                <span>{flipWords(CONFIG.secondaryCta.label)}</span>
+              <a href={CONFIG.secondaryHref} className="sh-txt">
+                <span>{flipWords(t.secondaryCta)}</span>
                 <ArrowRight className="size-4" strokeWidth={2} />
               </a>
             </FlipGroup>
@@ -1316,7 +1367,7 @@ export function LiquidHero() {
           <p className="sh-async">
             <span className="sh-async-dot" aria-hidden="true" />
             <SpecialText active={loaderDone} delay={0.4} speed={12}>
-              {CONFIG.asyncNote}
+              {t.asyncNote}
             </SpecialText>
           </p>
         </div>
@@ -1332,7 +1383,7 @@ export function LiquidHero() {
         >
           <Smartphone className="size-3.5" strokeWidth={2} />
           <SpecialText inView speed={18}>
-            {CONFIG.tiltPill}
+            {t.tiltPill}
           </SpecialText>
         </button>
       )}
@@ -1344,7 +1395,7 @@ export function LiquidHero() {
         rel="noopener noreferrer"
       >
         <SpecialText active={loaderDone} delay={0.6} speed={14}>
-          {CONFIG.credit}
+          {t.credit}
         </SpecialText>
       </a>
     </section>

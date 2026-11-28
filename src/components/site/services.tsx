@@ -7,6 +7,7 @@ import { MaskLines, Reveal, EASE_OUT } from "./anim";
 import { SpecialText } from "@/components/ui/special-text";
 import { HoverImg, type HoverImgItem } from "@/components/block/hover-img";
 import { LazyVideo } from "@/components/ui/lazy-video";
+import { useLang, type Lang } from "@/lib/i18n";
 
 /* ── Servicios (info íntegra, en español) ─────────────────────
    La lista se presenta bajo el estilo Obsidian UI «hover-img»
@@ -25,47 +26,119 @@ type Service = {
   alt: string;
 };
 
-const SERVICES: Service[] = [
-  {
-    n: "1",
-    title: "Sistemas creativos con IA",
-    label: "Conceptos visuales y dirección artística",
-    tags: ["Conceptos visuales", "Dirección artística", "Diseño premium", "Adaptación multiformato"],
-    desc: "Desarrollo de conceptos visuales, dirección artística y producción de diseño gráfico premium para campañas y comunicación digital: ideación, generación, selección, refinamiento y adaptación de piezas.",
-    img: "/images/svc-food.webp",
-    alt: "Lata de Pringles sabor pizza con el alimento en escena sobre la landing «Pizza Flavour» — dirección artística de campaña de alimentos",
+const SERVICES: Record<Lang, Service[]> = {
+  es: [
+    {
+      n: "1",
+      title: "Sistemas creativos con IA",
+      label: "Conceptos visuales y dirección artística",
+      tags: ["Conceptos visuales", "Dirección artística", "Diseño premium", "Adaptación multiformato"],
+      desc: "Desarrollo de conceptos visuales, dirección artística y producción de diseño gráfico premium para campañas y comunicación digital: ideación, generación, selección, refinamiento y adaptación de piezas.",
+      img: "/images/svc-food.webp",
+      alt: "Lata de Pringles sabor pizza con el alimento en escena sobre la landing «Pizza Flavour» — dirección artística de campaña de alimentos",
+    },
+    {
+      n: "2",
+      title: "Automatización y agentes de IA",
+      label: "Bots, workflows e integraciones de APIs",
+      tags: ["Agentes", "Bots", "Workflows", "Integración de APIs"],
+      desc: "Diseño e implementación de agentes, bots, workflows e integraciones entre APIs para automatizar procesos, organizar información y reducir tareas manuales.",
+      img: "/images/svc-automation.jpg",
+      alt: "Cabezales robóticos de una máquina automatizada sobre una placa de circuito verde — automatización e integraciones",
+    },
+    {
+      n: "3",
+      title: "Experiencias web con IA",
+      label: "Landings, sitios y producto digital",
+      tags: ["Landing pages", "Sitios web", "Responsive", "Interactivo"],
+      desc: "Diseño y desarrollo de landing pages, sitios web y experiencias digitales personalizadas, responsive e interactivas, con atención a la usabilidad, el rendimiento y los objetivos del negocio.",
+      img: "/images/svc-laptop.webp",
+      alt: "Portátil con la web de Ouaken de compostaje inteligente en pantalla — diseño y desarrollo de experiencias web",
+    },
+    {
+      n: "4",
+      title: "Investigación y redacción",
+      label: "Research, síntesis y contenidos",
+      tags: ["Research asistida por IA", "Síntesis", "Análisis de tendencias", "Contenidos"],
+      desc: "Investigación asistida por IA, síntesis y organización de información, análisis de herramientas y tendencias, y redacción de contenidos para proyectos digitales y comunicación profesional.",
+      img: "/images/svc-research.jpg",
+      alt: "Mano escribiendo en una agenda con portátil encendido al fondo — investigación y redacción asistidas",
+    },
+  ],
+  en: [
+    {
+      n: "1",
+      title: "AI creative systems",
+      label: "Visual concepts and art direction",
+      tags: ["Visual concepts", "Art direction", "Premium design", "Multi-format adaptation"],
+      desc: "Visual concept development, art direction and premium graphic design production for campaigns and digital communication: ideation, generation, curation, refinement and adaptation of every piece.",
+      img: "/images/svc-food.webp",
+      alt: "Pizza-flavoured Pringles can with the food in scene over the «Pizza Flavour» landing — art direction for a food campaign",
+    },
+    {
+      n: "2",
+      title: "AI automation & agents",
+      label: "Bots, workflows and API integrations",
+      tags: ["Agents", "Bots", "Workflows", "API integration"],
+      desc: "Design and implementation of agents, bots, workflows and API integrations to automate processes, organize information and cut down on manual work.",
+      img: "/images/svc-automation.jpg",
+      alt: "Robotic heads of an automated machine over a green circuit board — automation and integrations",
+    },
+    {
+      n: "3",
+      title: "AI web experiences",
+      label: "Landing pages, websites and digital products",
+      tags: ["Landing pages", "Websites", "Responsive", "Interactive"],
+      desc: "Design and development of custom landing pages, websites and digital experiences — responsive and interactive, with close attention to usability, performance and business goals.",
+      img: "/images/svc-laptop.webp",
+      alt: "Laptop showing Ouaken's smart composting website — web experience design and development",
+    },
+    {
+      n: "4",
+      title: "Research & writing",
+      label: "Research, synthesis and content",
+      tags: ["AI-assisted research", "Synthesis", "Trend analysis", "Content"],
+      desc: "AI-assisted research, synthesis and organization of information, analysis of tools and trends, and content writing for digital projects and professional communication.",
+      img: "/images/svc-research.jpg",
+      alt: "Hand writing in a planner with a laptop open in the background — assisted research and writing",
+    },
+  ],
+};
+
+const COPY: Record<Lang, {
+  eyebrow: string;
+  title: [string, string];
+  motionTitle: string;
+  request: string;
+  show: string;
+  hide: string;
+  detailsOf: string;
+}> = {
+  es: {
+    eyebrow: "Servicios & Capacidades",
+    title: ["Servicios creativos y técnicos", "para marcas que usan "],
+    motionTitle: "Dirección creativa que respira",
+    request: "Solicitar este servicio",
+    show: "Ver",
+    hide: "Ocultar",
+    detailsOf: "detalles de",
   },
-  {
-    n: "2",
-    title: "Automatización y agentes de IA",
-    label: "Bots, workflows e integraciones de APIs",
-    tags: ["Agentes", "Bots", "Workflows", "Integración de APIs"],
-    desc: "Diseño e implementación de agentes, bots, workflows e integraciones entre APIs para automatizar procesos, organizar información y reducir tareas manuales.",
-    img: "/images/svc-automation.jpg",
-    alt: "Cabezales robóticos de una máquina automatizada sobre una placa de circuito verde — automatización e integraciones",
+  en: {
+    eyebrow: "Services & Capabilities",
+    title: ["Creative and technical services", "for brands that use "],
+    motionTitle: "Creative direction that breathes",
+    request: "Request this service",
+    show: "Show",
+    hide: "Hide",
+    detailsOf: "details for",
   },
-  {
-    n: "3",
-    title: "Experiencias web con IA",
-    label: "Landings, sitios y producto digital",
-    tags: ["Landing pages", "Sitios web", "Responsive", "Interactivo"],
-    desc: "Diseño y desarrollo de landing pages, sitios web y experiencias digitales personalizadas, responsive e interactivas, con atención a la usabilidad, el rendimiento y los objetivos del negocio.",
-    img: "/images/svc-laptop.webp",
-    alt: "Portátil con la web de Ouaken de compostaje inteligente en pantalla — diseño y desarrollo de experiencias web",
-  },
-  {
-    n: "4",
-    title: "Investigación y redacción",
-    label: "Research, síntesis y contenidos",
-    tags: ["Research asistida por IA", "Síntesis", "Análisis de tendencias", "Contenidos"],
-    desc: "Investigación asistida por IA, síntesis y organización de información, análisis de herramientas y tendencias, y redacción de contenidos para proyectos digitales y comunicación profesional.",
-    img: "/images/svc-research.jpg",
-    alt: "Mano escribiendo en una agenda con portátil encendido al fondo — investigación y redacción asistidas",
-  },
-];
+};
 
 export function Services() {
   const [expanded, setExpanded] = useState<string | null>(null);
+  const lang = useLang();
+  const t = COPY[lang];
+  const ai = lang === "es" ? "IA" : "AI";
 
   return (
     <section id="servicios" className="bg-paper-dim py-20 sm:py-28">
@@ -73,7 +146,7 @@ export function Services() {
         <Reveal>
           <p className="label-caps">
             <SpecialText inView speed={15}>
-              Servicios &amp; Capacidades
+              {t.eyebrow}
             </SpecialText>
           </p>
         </Reveal>
@@ -81,9 +154,10 @@ export function Services() {
           as="h2"
           className="display-2 mt-5 max-w-4xl"
           lines={[
-            <>Servicios creativos y técnicos</>,
+            <>{t.title[0]}</>,
             <>
-              para marcas que usan <span className="italic font-normal">IA</span>
+              {t.title[1]}
+              <span className="italic font-normal">{ai}</span>
             </>,
           ]}
         />
@@ -111,7 +185,7 @@ export function Services() {
                   <SpecialText inView>AI Motion</SpecialText>
                 </span>
                 <p className="text-[clamp(1.1rem,2.4vw,1.8rem)] font-medium leading-tight tracking-tight text-white">
-                  Dirección creativa que respira
+                  {t.motionTitle}
                 </p>
               </div>
               <span className="rounded-full bg-lime px-4 py-2 text-[12px] font-semibold text-ink">
@@ -132,8 +206,8 @@ export function Services() {
             transition={{ duration: 0.5, ease: EASE_OUT }}
           >
             <HoverImg
-              items={SERVICES.map<HoverImgItem>((s) => {
-                const isOpen = expanded === s.title;
+              items={SERVICES[lang].map<HoverImgItem>((s) => {
+                const isOpen = expanded === s.n;
                 return {
                   title: s.title,
                   label: s.label,
@@ -142,9 +216,9 @@ export function Services() {
                   open: isOpen,
                   action: (
                     <button
-                      onClick={() => setExpanded(isOpen ? null : s.title)}
+                      onClick={() => setExpanded(isOpen ? null : s.n)}
                       aria-expanded={isOpen}
-                      aria-label={`${isOpen ? "Ocultar" : "Ver"} detalles de ${s.title}`}
+                      aria-label={`${isOpen ? t.hide : t.show} ${t.detailsOf} ${s.title}`}
                       className={`grid size-11 shrink-0 place-items-center rounded-full border transition-all duration-300 ${
                         isOpen
                           ? "border-ink bg-ink text-lime"
@@ -193,7 +267,7 @@ export function Services() {
                             className="mt-4 inline-flex items-center gap-1.5 text-[13.5px] font-semibold link-sweep"
                           >
                             <SpecialText inView speed={15}>
-                              Solicitar este servicio
+                              {t.request}
                             </SpecialText>
                             <ArrowUpRight className="size-3.5" />
                           </a>

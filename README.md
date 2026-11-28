@@ -15,7 +15,7 @@ clic — anverso foto / reverso logo alien), **Condiciones comerciales** con
 footer con fondo **Squares** 3D, **loader honeycomb 100 % visual** (sin texto),
 efecto flip letra a letra en todas las letras grandes y botones, smooth scroll,
 animaciones scroll-driven, motion graphics en loop y todo el contenido comercial:
-servicios, proyectos, tarifas (USD/CUP) y contacto — íntegramente en español.
+servicios, proyectos, tarifas (USD/CUP) y contacto — en español (por defecto) e inglés.
 
 > Lenguaje visual inspirado en cosmos.studio · Hero basado en "Liquid Sculpture Hero"
 > (MIT) de [Guglielmo Giannattasio](https://guglielmogiannattasio.it), reimplementado
@@ -28,6 +28,25 @@ servicios, proyectos, tarifas (USD/CUP) y contacto — íntegramente en español
 > del título: adaptación de "Hand Written Title" de KokonotUI (hand-writing-text.tsx) ·
 > FlowingMenu: React Bits (flowing-menu.tsx, con extensión táctil propia) · Squares:
 > React Bits (squares.tsx)
+
+## ✨ Novedades v1.51 — Sitio bilingüe: español (por defecto) e inglés
+
+- **Selector de idioma ES · EN en el hero**, sobre el texto de presentación
+  (píldora segmentada con icono de globo). El sitio carga **en español por
+  defecto**; al pulsar EN se traduce **todo** al instante: navbar, hero (titular
+  en bucle incluido), Quién soy, Proyectos, Servicios, Sobre mí, Enfoque de
+  trabajo, Tarifas (tarjetas, planes, servicios a cotizar, condiciones), footer,
+  banner de cookies y etiquetas de accesibilidad.
+- La elección se **recuerda** (localStorage) y también se puede forzar por URL
+  con `?lang=en` / `?lang=es` — útil para enviar el enlace en inglés a clientes
+  internacionales. Se actualizan `<html lang>` y el título de la pestaña.
+- El HTML del servidor sigue siendo español (sin desajustes de hidratación);
+  el cambio de idioma es instantáneo en cliente y reutiliza el efecto
+  scramble/decode en las letras pequeñas.
+- Implementación sin dependencias nuevas: `src/lib/i18n.ts` (store + `useLang`),
+  `src/components/site/lang-switch.tsx` y `src/components/site/pricing-copy.ts`
+  (todo el contenido de Tarifas por idioma). Cada componente guarda sus textos
+  como `{ es, en }`.
 
 ## ✨ Novedades v1.50 — USD por defecto y trabajo 100 % asíncrono
 

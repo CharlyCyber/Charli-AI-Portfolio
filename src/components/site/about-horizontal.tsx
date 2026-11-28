@@ -16,7 +16,7 @@
    fondo oscuro. El header (título «Quién soy» envuelto en el trazo
    manuscrito scrubbed de HandWrittenTitle) y el footer (solo la
    cita) permanecen sobre papel claro, FUERA del fondo oscuro.
-   Todo en español.
+   Textos en español por defecto, con versión en inglés (v1.51).
    ──────────────────────────────────────────────────────────────── */
 
 import dynamic from "next/dynamic";
@@ -28,6 +28,7 @@ import { HandWrittenTitle } from "@/components/ui/hand-writing-text";
 import { flipWords } from "@/components/ui/flip-links";
 import { SpecialText } from "@/components/ui/special-text";
 import { observeIntersection } from "@/lib/perf";
+import { useLang, type Lang } from "@/lib/i18n";
 
 const Threads = dynamic(() => import("@/components/ui/threads"), {
   ssr: false,
@@ -144,73 +145,155 @@ function SlideInfo({
 
 /* ── La info de la segunda sección, repartida en 5 slides ──────
    Sin className de fondo: los slides son transparentes y dejan ver
-   la capa oscura (background) fija debajo del carrusel. */
-const SLIDES: HorizontalScrollSlide[] = [
-  {
-    id: "autodidacta",
-    word: "AUTODIDACTA",
-    info: (
-      <SlideInfo
-        kicker="Quién soy · 01"
-        chips={["2+ años con IA a diario", "Siempre al día"]}
-      >
-        Creative technologist que mantiene tu producto{" "}
-        <span className="italic">creciendo</span> con IA — autodidacta en la
-        intersección de IA, diseño, software y automatización.
-      </SlideInfo>
-    ),
+   la capa oscura (background) fija debajo del carrusel.
+   v1.51: una lista por idioma, construida a nivel de módulo
+   (referencia estable → HorizontalScroll solo recalcula al cambiar
+   de idioma). */
+const SLIDES: Record<Lang, HorizontalScrollSlide[]> = {
+  es: [
+    {
+      id: "autodidacta",
+      word: "AUTODIDACTA",
+      info: (
+        <SlideInfo
+          kicker="Quién soy · 01"
+          chips={["2+ años con IA a diario", "Siempre al día"]}
+        >
+          Creative technologist que mantiene tu producto{" "}
+          <span className="italic">creciendo</span> con IA — autodidacta en la
+          intersección de IA, diseño, software y automatización.
+        </SlideInfo>
+      ),
+    },
+    {
+      id: "prompting",
+      word: "PROMPTING",
+      info: (
+        <SlideInfo kicker="Stack CHARLI · 02" skill="Prompting avanzado" value={96}>
+          Ingeniería de prompts avanzada: resultados precisos, evaluables y
+          reproducibles con cualquier modelo.
+        </SlideInfo>
+      ),
+    },
+    {
+      id: "agentes",
+      word: "AGENTES",
+      info: (
+        <SlideInfo
+          kicker="Stack CHARLI · 03"
+          skill="Agentes & automatización"
+          value={92}
+        >
+          LLMs de vanguardia y Agentes de IA que potencian y automatizan todo
+          el trabajo.
+        </SlideInfo>
+      ),
+    },
+    {
+      id: "codigo",
+      word: "CÓDIGO",
+      info: (
+        <SlideInfo kicker="Stack CHARLI · 04" skill="Frontend & backend" value={88}>
+          Código asistido por modelos de IA de vanguardia en entornos
+          agénticos, IDEs, Harnés y Skills.
+        </SlideInfo>
+      ),
+    },
+    {
+      id: "diseno",
+      word: "DISEÑO",
+      info: (
+        <SlideInfo kicker="Stack CHARLI · 05" skill="Dirección artística" value={90}>
+          Dirección artística con criterio: identidades y sistemas visuales que
+          respiran.
+        </SlideInfo>
+      ),
+    },
+  ],
+  en: [
+    {
+      id: "autodidacta",
+      word: "SELF-TAUGHT",
+      info: (
+        <SlideInfo
+          kicker="Who I am · 01"
+          chips={["2+ years using AI daily", "Always up to date"]}
+        >
+          A creative technologist who keeps your product{" "}
+          <span className="italic">growing</span> with AI — self-taught at the
+          intersection of AI, design, software and automation.
+        </SlideInfo>
+      ),
+    },
+    {
+      id: "prompting",
+      word: "PROMPTING",
+      info: (
+        <SlideInfo kicker="CHARLI stack · 02" skill="Advanced prompting" value={96}>
+          Advanced prompt engineering: precise, measurable and reproducible
+          results with any model.
+        </SlideInfo>
+      ),
+    },
+    {
+      id: "agentes",
+      word: "AGENTS",
+      info: (
+        <SlideInfo
+          kicker="CHARLI stack · 03"
+          skill="Agents & automation"
+          value={92}
+        >
+          Cutting-edge LLMs and AI agents that power up and automate the
+          entire workflow.
+        </SlideInfo>
+      ),
+    },
+    {
+      id: "codigo",
+      word: "CODE",
+      info: (
+        <SlideInfo kicker="CHARLI stack · 04" skill="Frontend & backend" value={88}>
+          Code assisted by frontier AI models in agentic environments, IDEs,
+          harnesses and skills.
+        </SlideInfo>
+      ),
+    },
+    {
+      id: "diseno",
+      word: "DESIGN",
+      info: (
+        <SlideInfo kicker="CHARLI stack · 05" skill="Art direction" value={90}>
+          Art direction with judgment: visual identities and systems that
+          breathe.
+        </SlideInfo>
+      ),
+    },
+  ],
+};
+
+const COPY: Record<Lang, { eyebrow: string; title: string; quote: string }> = {
+  es: {
+    eyebrow: "CHARLI AI — Stack & perfil",
+    title: "Quién soy",
+    quote:
+      "“Construyo experiencias digitales, sistemas creativos y automatizaciones potenciadas por IA.”",
   },
-  {
-    id: "prompting",
-    word: "PROMPTING",
-    info: (
-      <SlideInfo kicker="Stack CHARLI · 02" skill="Prompting avanzado" value={96}>
-        Ingeniería de prompts avanzada: resultados precisos, evaluables y
-        reproducibles con cualquier modelo.
-      </SlideInfo>
-    ),
+  en: {
+    eyebrow: "CHARLI AI — Stack & profile",
+    title: "Who I am",
+    quote:
+      "“I build digital experiences, creative systems and AI-powered automations.”",
   },
-  {
-    id: "agentes",
-    word: "AGENTES",
-    info: (
-      <SlideInfo
-        kicker="Stack CHARLI · 03"
-        skill="Agentes & automatización"
-        value={92}
-      >
-        LLMs de vanguardia y Agentes de IA que potencian y automatizan todo
-        el trabajo.
-      </SlideInfo>
-    ),
-  },
-  {
-    id: "codigo",
-    word: "CÓDIGO",
-    info: (
-      <SlideInfo kicker="Stack CHARLI · 04" skill="Frontend & backend" value={88}>
-        Código asistido por modelos de IA de vanguardia en entornos
-        agénticos, IDEs, Harnés y Skills.
-      </SlideInfo>
-    ),
-  },
-  {
-    id: "diseno",
-    word: "DISEÑO",
-    info: (
-      <SlideInfo kicker="Stack CHARLI · 05" skill="Dirección artística" value={90}>
-        Dirección artística con criterio: identidades y sistemas visuales que
-        respiran.
-      </SlideInfo>
-    ),
-  },
-];
+};
 
 export function AboutHorizontal() {
+  const lang = useLang();
+  const t = COPY[lang];
   return (
     <HorizontalScroll
       id="quien-soy"
-      slides={SLIDES}
+      slides={SLIDES[lang]}
       /* Fondo oscuro de todo el tramo (01 AUTODIDACTA → 05 DISEÑO):
          #0f1011 + Threads (v1.47: la versión oficial de React Bits,
          con las props EXACTAS del ejemplo del usuario — manojo de
@@ -229,7 +312,7 @@ export function AboutHorizontal() {
           />
           <p className="label-caps relative mb-5">
             <SpecialText inView speed={15}>
-              CHARLI AI — Stack &amp; perfil
+              {t.eyebrow}
             </SpecialText>
           </p>
           {/* El trazo manuscrito abraza el H2: HandWrittenTitle acepta
@@ -239,15 +322,14 @@ export function AboutHorizontal() {
               el track colapsaba al ancho del eyebrow (el H2 envuelto ya
               no define el track) y la caja 2:1 del trazo se encogía. */}
           <HandWrittenTitle>
-            <h2 className="display-2 relative">{flipWords("Quién soy")}</h2>
+            <h2 className="display-2 relative">{flipWords(t.title)}</h2>
           </HandWrittenTitle>
         </>
       }
       footerClassName="grid place-content-center gap-3 bg-paper px-6 py-16 text-center text-ink"
       footer={
         <p className="mx-auto max-w-xl text-[15px] font-medium leading-relaxed text-ink/80 sm:text-base">
-          “Construyo experiencias digitales, sistemas creativos y
-          automatizaciones potenciadas por IA.”
+          {t.quote}
         </p>
       }
     />

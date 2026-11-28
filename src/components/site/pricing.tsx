@@ -3,191 +3,62 @@
 import dynamic from "next/dynamic";
 import { AnimatePresence, motion, useInView } from "framer-motion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  ArrowUpRight,
-  BellRing,
-  Bot,
-  Check,
-  ClipboardList,
-  FileSearch,
-  Globe2,
-  GraduationCap,
-  LayoutDashboard,
-  MapPin,
-  Package,
-  Send,
-  Users,
-  Wallet,
-  Workflow,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowUpRight, Check, Globe2, MapPin, Send } from "lucide-react";
 import { FlipGroup, flipWords } from "@/components/ui/flip-links";
 import { MaskLines, Reveal, EASE_OUT } from "./anim";
 import { SpecialText } from "@/components/ui/special-text";
 import type { FlowingMenuItem } from "@/components/ui/flowing-menu";
 import GradientBlobCard from "@/components/ui/gradient-bold-card";
 import { observeIntersection } from "@/lib/perf";
+import { useLang, type Lang } from "@/lib/i18n";
+import {
+  CATEGORY_IDS,
+  PRICING,
+  type Category,
+  type Condition,
+  type ContentPlan,
+  type CurrencyTab,
+  type ServiceGroup,
+} from "./pricing-copy";
 
 const FlowingMenu = dynamic(() => import("@/components/ui/flowing-menu"), {
   ssr: false,
 });
 
-type Tier = {
-  name: string;
-  price: string;
-  currency: string;
-  period?: string;
-  features: string[];
-  featured?: boolean;
-};
-
-const INTERNATIONAL: Tier[] = [
-  {
-    name: "Landing Básica",
-    price: "$350",
-    currency: "USD",
-    features: [
-      "Diseño personalizado esencial",
-      "Versión responsive",
-      "Botones de contacto o formulario sencillo",
-      "Publicación incluida",
-      "1 ronda de cambios",
-    ],
-  },
-  {
-    name: "Landing Professional",
-    price: "$600",
-    currency: "USD",
-    features: [
-      "Diseño personalizado",
-      "Estructura orientada a conversión",
-      "Responsive + animaciones e interacciones",
-      "SEO básico y publicación",
-      "2 rondas de cambios",
-      "Soporte menor 7–14 días",
-    ],
-    featured: true,
-  },
-  {
-    name: "Landing Premium",
-    price: "$950",
-    currency: "USD",
-    features: [
-      "Experiencia más elaborada",
-      "Motion avanzado e interacciones personalizadas",
-      "Integraciones adicionales",
-      "Refinamiento técnico",
-      "Copywriting a cotizar según alcance",
-    ],
-  },
-];
-
-const CUBA: Tier[] = [
-  {
-    name: "Landing Sencilla",
-    price: "20.000",
-    currency: "CUP",
-    features: [
-      "Estructura esencial",
-      "Diseño personalizado sencillo",
-      "Adaptación móvil",
-      "Botones de contacto",
-      "Publicación incluida",
-    ],
-  },
-  {
-    name: "Landing Intermedia",
-    price: "40.000",
-    currency: "CUP",
-    features: [
-      "Diseño personalizado, varias secciones",
-      "Responsive + formulario o contacto",
-      "Microinteracciones",
-      "SEO básico",
-      "2 rondas de cambios",
-    ],
-    featured: true,
-  },
-  {
-    name: "Landing Premium",
-    price: "60.000",
-    currency: "CUP",
-    features: [
-      "Mayor profundidad de diseño y estructura",
-      "Animaciones e interacciones avanzadas",
-      "Refinamiento técnico",
-      "SEO básico",
-      "Integraciones sencillas según el proyecto",
-    ],
-  },
-];
-
 /* ── Condiciones comerciales (v1.44 — franjas FlowingMenu) ────
    Cada condición es una franja Obsidian: `title` es la palabra en
    reposo (label Anton vía `.cond-flow` en globals.css), `phrase`
-   es el texto ÍNTEGRO de v1.20 que recorre la banda lima (marquee
-   hacia la IZQUIERDA a 50 px/s — Recovery-6), `meta` un descriptor
-   corto (solo escritorio) e `img` la foto de la franja. El clic
-   navega a #proyecto-en-mente — SmoothScroll (Lenis) intercepta el ancla y
+   es el texto ÍNTEGRO que recorre la banda lima (marquee hacia la
+   IZQUIERDA a 50 px/s — Recovery-6), `meta` un descriptor corto
+   (solo escritorio) e `img` la foto de la franja. El clic navega a
+   #proyecto-en-mente — SmoothScroll (Lenis) intercepta el ancla y
    la anima con offset -90; en táctil, el primer toque activa la
-   franja (la extensión vive dentro del FlowingMenu). */
-type Condition = {
-  title: string;
-  phrase: string;
-  meta: string;
-  img: string;
+   franja (la extensión vive dentro del FlowingMenu).
+   v1.51: contenido por idioma en ./pricing-copy (ES · EN). */
+
+/* Derivado a nivel de módulo (referencia estable entre renders,
+   una lista por idioma): `text` = palabra en reposo, `marquee` =
+   frase que recorre la banda lima, `image` = foto de la franja,
+   `link` = ancla #proyecto-en-mente. */
+const COND_ITEMS: Record<Lang, FlowingMenuItem[]> = {
+  es: PRICING.es.conditions.map(toFlowItem),
+  en: PRICING.en.conditions.map(toFlowItem),
 };
 
-const CONDITIONS: Condition[] = [
-  {
-    title: "Pagos",
-    phrase: "50% al comenzar y 50% antes de la entrega o publicación definitiva.",
-    meta: "50 / 50",
-    img: "/images/hero-02.jpg",
-  },
-  {
-    title: "Alcance",
-    phrase:
-      "Cada paquete incluye únicamente los entregables y rondas de cambios especificadas.",
-    meta: "Por paquete",
-    img: "/images/hero-07.jpg",
-  },
-  {
-    title: "Cambios extra",
-    phrase: "Los cambios fuera del alcance acordado se presupuestan por separado.",
-    meta: "A presupuestar",
-    img: "/images/hero-10.jpg",
-  },
-  {
-    title: "Dominio & hosting",
-    phrase:
-      "Dominio, hosting, suscripciones y servicios de terceros no están incluidos salvo que se especifique.",
-    meta: "No incluido",
-    img: "/images/hero-12.jpg",
-  },
-  {
-    title: "Proyectos complejos",
-    phrase: "Los proyectos complejos reciben un presupuesto personalizado.",
-    meta: "A medida",
-    img: "/images/about-workspace.jpg",
-  },
-];
-
-/* Derivado a nivel de módulo (referencia estable entre renders):
-   `text` = palabra en reposo, `marquee` = frase que recorre la
-   banda lima, `image` = foto de la franja, `link` = ancla #proyecto-en-mente. */
-const COND_ITEMS: FlowingMenuItem[] = CONDITIONS.map((c) => ({
-  text: c.title,
-  marquee: c.phrase,
-  meta: c.meta,
-  image: c.img,
-  link: "#proyecto-en-mente",
-}));
+function toFlowItem(c: Condition): FlowingMenuItem {
+  return {
+    text: c.title,
+    marquee: c.phrase,
+    meta: c.meta,
+    image: c.img,
+    link: "#proyecto-en-mente",
+  };
+}
 
 /* Marco anti-CLS: reserva la altura exacta de las 5 franjas
    (86/108/120 px por fila) y solo monta el FlowingMenu cuando el
    bloque entra en el viewport (once, 25%). */
-function CondicionesFlow() {
+function CondicionesFlow({ lang }: { lang: Lang }) {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true, amount: 0.25 });
 
@@ -195,7 +66,7 @@ function CondicionesFlow() {
     <div ref={ref} className="cond-flow h-[430px] sm:h-[540px] lg:h-[600px]">
       {inView && (
         <FlowingMenu
-          items={COND_ITEMS}
+          items={COND_ITEMS[lang]}
           bgColor="#0f1011"
           textColor="#f3f2ed"
           marqueeBgColor="#c8f24e"
@@ -210,7 +81,7 @@ function CondicionesFlow() {
           showIndex={true}
           showArrow={true}
           imageShape="rounded"
-          ariaLabel="Condiciones comerciales"
+          ariaLabel={PRICING[lang].ui.conditionsAria}
         />
       )}
     </div>
@@ -218,105 +89,32 @@ function CondicionesFlow() {
 }
 
 /* ── v1.49 — Pestañas de categorías dentro de Tarifas ─────────
-   Cuatro categorías en el mismo bloque (documento de tarifas del
-   cliente): 01 Web & Desarrollo conserva EXACTAMENTE la oferta
-   actual (mismas tarjetas, importes y pestañas CUP/USD); se
-   añaden 02 Contenido & Creatividad (planes mensuales que usan
-   las MISMAS pestañas Nacional/CUP · Internacional/USD de la
+   Cuatro categorías en el mismo bloque: 01 Web & Desarrollo (las
+   tarjetas con pestañas USD/CUP), 02 Contenido & Creatividad
+   (planes mensuales que usan las MISMAS pestañas de moneda de la
    cabecera), 03 Automatización & Bots y 04 Sistemas & Análisis
    (sin precios fijos: «Solicitar cotización»). */
-type CurrencyTab = "intl" | "cu";
-
-const CATEGORIES = [
-  { id: "web", num: "01", label: "Web & Desarrollo", short: "Web" },
-  { id: "contenido", num: "02", label: "Contenido & Creatividad", short: "Contenido" },
-  { id: "auto", num: "03", label: "Automatización & Bots", short: "Bots" },
-  { id: "sistemas", num: "04", label: "Sistemas & Análisis", short: "Sistemas" },
-] as const;
-
-type Category = (typeof CATEGORIES)[number]["id"];
+const CATEGORY_NUMS: Record<Category, string> = {
+  web: "01",
+  contenido: "02",
+  auto: "03",
+  sistemas: "04",
+};
 
 /* ── 02 · Contenido & Creatividad ───────────────────────────────
-   v1.50: el plan internacional deja de ser una tarifa de entrada
-   ($49) y pasa a ser una suscripción ASÍNCRONA real ($500–$900
-   USD/mes, dos niveles Esencial/Pro). `badge` y `priceNote` son
-   por plan; la especificación de vídeos también depende del plan. */
-type ContentPlan = {
-  tag: string;
-  badge: string;
-  name: string;
-  price: string;
-  currency: string;
-  priceNote?: string;
-  description: string;
-  features: string[];
-  ideal: string;
-  videos: string;
+   v1.50: el plan internacional es una suscripción ASÍNCRONA real
+   ($500–$900 USD/mes, niveles Esencial/Pro). La especificación de
+   vídeos depende del plan visible. */
+const videoSpec = (lang: Lang, plan: ContentPlan): [string, string][] => {
+  const { videoSpecKeys: k, videoSpecValues: v } = PRICING[lang].ui;
+  return [
+    [k[0], plan.videos],
+    [k[1], v[0]],
+    [k[2], v[1]],
+    [k[3], v[2]],
+    [k[4], v[3]],
+  ];
 };
-
-const CONTENT_PLANS: Record<CurrencyTab, ContentPlan> = {
-  cu: {
-    tag: "Plan Nacional",
-    badge: "Tarifa de lanzamiento",
-    name: "Impulso Digital",
-    price: "9.500",
-    currency: "CUP/mes",
-    description:
-      "Para emprendedores y pequeños negocios que necesitan mantener una presencia visual activa y profesional.",
-    features: [
-      "8 piezas gráficas para publicaciones en redes sociales.",
-      "8 adaptaciones de esas piezas al formato de historias.",
-      "4 textos publicitarios breves con llamadas a la acción.",
-      "Calendario mensual de contenido.",
-      "1 creatividad promocional con apoyo de IA.",
-      "2 vídeos verticales sencillos estilo Motion Graphics.",
-      "1 ronda de ajustes por entrega mensual.",
-    ],
-    ideal: "tiendas, cafeterías, restaurantes, profesionales y emprendimientos locales.",
-    videos: "2 vídeos al mes por suscripción.",
-  },
-  intl: {
-    tag: "Plan Internacional · Asíncrono",
-    badge: "100 % asíncrono",
-    name: "Contenido Global",
-    price: "$500–900",
-    currency: "USD/mes",
-    priceNote: "Esencial $500 · Pro $900 — según volumen de piezas y canales.",
-    description:
-      "Tu departamento creativo con IA, sin reuniones: envías el brief por Telegram o WhatsApp y recibes entregas semanales listas para publicar.",
-    features: [
-      "Flujo 100 % asíncrono: brief en 2 minutos por Telegram/WhatsApp, cero reuniones innecesarias.",
-      "Primera propuesta visual en 48 h tras recibir el brief.",
-      "Dirección creativa + calendario editorial mensual.",
-      "12 (Esencial) o 20 (Pro) piezas gráficas personalizadas, con su adaptación vertical a historias.",
-      "8 (Esencial) o 12 (Pro) textos publicitarios con llamadas a la acción.",
-      "4 (Esencial) u 8 (Pro) imágenes comerciales con IA a partir de tus referencias de producto.",
-      "4 (Esencial) u 8 (Pro) vídeos verticales estilo Motion Graphics.",
-      "Entregas semanales y hasta 3 rondas de ajustes por entrega, todo por mensaje.",
-      "Resumen mensual con aprendizajes y próximos pasos.",
-    ],
-    ideal: "marcas personales, ecommerce, agencias y empresas en EE. UU., Europa y Latinoamérica.",
-    videos: "4 (Esencial) u 8 (Pro) vídeos al mes por suscripción.",
-  },
-};
-
-const videoSpec = (plan: ContentPlan): [string, string][] => [
-  ["Cantidad", plan.videos],
-  ["Formato", "vertical 9:16."],
-  ["Duración", "6 a 10 segundos cada uno."],
-  ["Estilo", "Motion Graphics básico, textos animados, transiciones sencillas y elementos gráficos."],
-  ["Uso", "promociones cortas de productos, servicios, ofertas o mensajes de marca."],
-];
-
-const PLAN_LIMITS =
-  "No incluye grabación presencial, rodaje, locución profesional, animación 3D, efectos complejos, edición audiovisual avanzada, publicación de contenido ni administración de cuentas. El cliente debe proporcionar la información, precios, logotipos y fotografías de los productos cuando corresponda.";
-
-const MONTHLY_CONDITIONS: string[] = [
-  "Los paquetes cubren únicamente los entregables enumerados para cada mes.",
-  "Las solicitudes adicionales, cambios fuera de las rondas incluidas o entregables extra se cotizan por separado.",
-  "No incluye inversión publicitaria, gestión de mensajes, publicación en redes ni suscripciones de terceros.",
-  "Los plazos de producción se coordinan después de recibir toda la información y los materiales del cliente.",
-];
 
 /* Tarjeta informativa pequeña (especificaciones, límites y
    condiciones de la pestaña de contenido). */
@@ -348,8 +146,10 @@ const bulletDot = (
   <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-ink/40" aria-hidden="true" />
 );
 
-function ContenidoPanel({ currency }: { currency: CurrencyTab }) {
-  const plan = CONTENT_PLANS[currency];
+function ContenidoPanel({ currency, lang }: { currency: CurrencyTab; lang: Lang }) {
+  const copy = PRICING[lang];
+  const ui = copy.ui;
+  const plan = copy.contentPlans[currency];
   return (
     <div className="mt-12">
       <motion.p
@@ -358,8 +158,7 @@ function ContenidoPanel({ currency }: { currency: CurrencyTab }) {
         transition={{ duration: 0.5, ease: EASE_OUT }}
         className="mx-auto max-w-2xl text-center text-[15px] leading-relaxed text-ink-soft"
       >
-        Suscripciones mensuales de contenido comercial para negocios, marcas
-        personales y emprendimientos.
+        {ui.contentIntro}
       </motion.p>
 
       <AnimatePresence mode="wait">
@@ -406,11 +205,11 @@ function ContenidoPanel({ currency }: { currency: CurrencyTab }) {
                 {plan.description}
               </p>
               <p className="mt-7 text-[12.5px] font-semibold uppercase tracking-[0.12em] text-white/85">
-                <SpecialText inView>Incluye cada mes</SpecialText>
+                <SpecialText inView>{ui.includesMonthly}</SpecialText>
               </p>
               <ul className="mt-4 space-y-3">
-                {plan.features.map((f) => (
-                  <li key={f} className="flex items-start gap-2.5 text-[13.5px] leading-snug">
+                {plan.features.map((f, fi) => (
+                  <li key={fi} className="flex items-start gap-2.5 text-[13.5px] leading-snug">
                     <span className="mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-full bg-lime/20 text-lime">
                       <Check className="size-3" strokeWidth={2.5} />
                     </span>
@@ -419,7 +218,7 @@ function ContenidoPanel({ currency }: { currency: CurrencyTab }) {
                 ))}
               </ul>
               <p className="mt-6 text-[12.5px] leading-relaxed text-white/60">
-                <span className="font-semibold text-white/85">Ideal para: </span>
+                <span className="font-semibold text-white/85">{ui.idealFor}</span>
                 {plan.ideal}
               </p>
               <div className="mt-auto pt-8">
@@ -428,7 +227,7 @@ function ContenidoPanel({ currency }: { currency: CurrencyTab }) {
                     href="#proyecto-en-mente"
                     className="group inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-lime px-6 py-3.5 text-[14px] font-semibold text-ink transition-transform duration-300 hover:scale-[1.02] active:scale-95"
                   >
-                    <span>{flipWords("Empezar proyecto")}</span>
+                    <span>{flipWords(ui.startProject)}</span>
                     <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </a>
                 </FlipGroup>
@@ -439,10 +238,10 @@ function ContenidoPanel({ currency }: { currency: CurrencyTab }) {
       </AnimatePresence>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-3">
-        <InfoCard title="Especificación de los vídeos" delay={0.08}>
+        <InfoCard title={ui.videoSpecTitle} delay={0.08}>
           <ul className="space-y-2.5 text-[13px] leading-relaxed text-ink-soft">
-            {videoSpec(plan).map(([k, v]) => (
-              <li key={k} className="flex gap-2.5">
+            {videoSpec(lang, plan).map(([k, v], ki) => (
+              <li key={ki} className="flex gap-2.5">
                 {bulletDot}
                 <span>
                   <strong className="font-semibold text-ink">{k}: </strong>
@@ -452,13 +251,13 @@ function ContenidoPanel({ currency }: { currency: CurrencyTab }) {
             ))}
           </ul>
         </InfoCard>
-        <InfoCard title="Límites del servicio" delay={0.16}>
-          <p className="text-[13px] leading-relaxed text-ink-soft">{PLAN_LIMITS}</p>
+        <InfoCard title={ui.limitsTitle} delay={0.16}>
+          <p className="text-[13px] leading-relaxed text-ink-soft">{copy.planLimits}</p>
         </InfoCard>
-        <InfoCard title="Condiciones de los planes mensuales" delay={0.24}>
+        <InfoCard title={ui.monthlyTitle} delay={0.24}>
           <ul className="space-y-2.5 text-[13px] leading-relaxed text-ink-soft">
-            {MONTHLY_CONDITIONS.map((c) => (
-              <li key={c} className="flex gap-2.5">
+            {copy.monthlyConditions.map((c, ci) => (
+              <li key={ci} className="flex gap-2.5">
                 {bulletDot}
                 <span>{c}</span>
               </li>
@@ -470,97 +269,10 @@ function ContenidoPanel({ currency }: { currency: CurrencyTab }) {
   );
 }
 
-/* ── 03/04 · Servicios a cotizar ────────────────────────────── */
-type ServiceItem = { icon: LucideIcon; title: string; text: string };
-type ServiceGroup = { intro: string; services: ServiceItem[]; tarifa: string };
-
-const AUTOMATIZACION: ServiceGroup = {
-  intro:
-    "Implementación de herramientas ligeras que ayudan a reducir tareas repetitivas y mejorar la atención a clientes.",
-  services: [
-    {
-      icon: ClipboardList,
-      title: "Automatización de formularios",
-      text: "Recibir solicitudes y organizar los datos en hojas de cálculo.",
-    },
-    {
-      icon: BellRing,
-      title: "Notificaciones automáticas",
-      text: "Avisos de nuevos pedidos, registros o consultas.",
-    },
-    {
-      icon: Send,
-      title: "Bots de Telegram",
-      text: "Preguntas frecuentes, consulta de catálogos, registro de pedidos y búsqueda de información.",
-    },
-    {
-      icon: Bot,
-      title: "Asistentes sencillos con IA",
-      text: "Apoyo para responder consultas o localizar información en documentos, cuando exista una opción técnica viable.",
-    },
-    {
-      icon: Workflow,
-      title: "Flujos entre herramientas",
-      text: "Conexión de formularios, hojas de cálculo, correo y otros servicios compatibles.",
-    },
-  ],
-  tarifa:
-    "Cotización personalizada según funcionalidades, complejidad, volumen de uso e integraciones necesarias.",
-};
-
-const SISTEMAS: ServiceGroup = {
-  intro:
-    "Herramientas sencillas para registrar, visualizar y comprender mejor la actividad de un negocio.",
-  services: [
-    {
-      icon: Package,
-      title: "Control de inventario",
-      text: "Registro de productos, existencias y movimientos.",
-    },
-    {
-      icon: Wallet,
-      title: "Ventas y gastos",
-      text: "Hojas de cálculo para registrar operaciones y consultar resultados.",
-    },
-    {
-      icon: Users,
-      title: "Pedidos y clientes",
-      text: "Organización de solicitudes, contactos y estados de seguimiento.",
-    },
-    {
-      icon: LayoutDashboard,
-      title: "Dashboards y reportes",
-      text: "Indicadores y resúmenes visuales para facilitar decisiones.",
-    },
-    {
-      icon: FileSearch,
-      title: "Análisis e investigación",
-      text: "Limpieza, organización, análisis y presentación de información.",
-    },
-    {
-      icon: GraduationCap,
-      title: "Formación práctica en IA",
-      text: "Sesiones para aprender a aplicar herramientas de IA en tareas reales.",
-    },
-  ],
-  tarifa:
-    "Cotización personalizada según alcance, datos disponibles y funcionalidades requeridas.",
-};
-
-const INFRA_POINTS: string[] = [
-  "Priorizar herramientas gratuitas, planes free y arquitecturas serverless cuando sean suficientes para el proyecto.",
-  "Opciones posibles según el caso: Google Apps Script y Sheets; Cloudflare Workers, D1 y Cron Triggers; Vercel Functions; APIs y servicios con nivel gratuito.",
-  "No prometer VPS, ejecución continua, disponibilidad empresarial 24/7 ni cargas elevadas dentro de una tarifa fija.",
-  "Las APIs de pago, consumo de modelos de IA, alojamiento especializado, dominios, suscripciones y servicios externos se presupuestan aparte o se contratan con cuentas del cliente.",
-  "Si un proyecto necesita procesos persistentes, alto volumen o infraestructura dedicada, explicar el requisito y solicitar aprobación de un presupuesto adicional antes de implementarlo.",
-];
-
-const NOTA_COMERCIAL =
-  "Desarrollamos soluciones priorizando herramientas gratuitas y tecnologías de bajo coste. Cada proyecto se evalúa según sus requisitos técnicos y los límites de las plataformas disponibles. Los servicios externos de pago se cotizan por separado.";
-
 /* Bloque técnico común a Automatización & Bots y Sistemas &
    Análisis: infraestructura, condiciones y nota comercial. */
-function Infraestructura() {
+function Infraestructura({ lang }: { lang: Lang }) {
+  const copy = PRICING[lang];
   return (
     <motion.div
       initial={{ opacity: 0, y: 28 }}
@@ -569,24 +281,25 @@ function Infraestructura() {
       className="mt-5 rounded-[24px] border border-black/[0.08] bg-white p-6 sm:p-7"
     >
       <h4 className="text-[12.5px] font-semibold uppercase tracking-[0.12em]">
-        Infraestructura y condiciones técnicas
+        {copy.ui.infraTitle}
       </h4>
       <ul className="mt-4 grid gap-x-8 gap-y-2.5 text-[13px] leading-relaxed text-ink-soft md:grid-cols-2">
-        {INFRA_POINTS.map((t) => (
-          <li key={t} className="flex gap-2.5">
+        {copy.infraPoints.map((t, ti) => (
+          <li key={ti} className="flex gap-2.5">
             {bulletDot}
             <span>{t}</span>
           </li>
         ))}
       </ul>
       <p className="mt-6 border-l-2 border-lime pl-4 text-[13.5px] italic leading-relaxed text-ink">
-        &ldquo;{NOTA_COMERCIAL}&rdquo;
+        &ldquo;{copy.commercialNote}&rdquo;
       </p>
     </motion.div>
   );
 }
 
-function ServiciosPanel({ data }: { data: ServiceGroup }) {
+function ServiciosPanel({ data, lang }: { data: ServiceGroup; lang: Lang }) {
+  const ui = PRICING[lang].ui;
   return (
     <div className="mt-12">
       <motion.p
@@ -608,7 +321,7 @@ function ServiciosPanel({ data }: { data: ServiceGroup }) {
       <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {data.services.map((s, i) => (
           <motion.article
-            key={s.title}
+            key={i}
             initial={{ opacity: 0, y: 36 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.05 + i * 0.08, ease: EASE_OUT }}
@@ -624,11 +337,11 @@ function ServiciosPanel({ data }: { data: ServiceGroup }) {
                 </h4>
                 <p className="mt-4 flex items-baseline gap-2">
                   <span className="text-[clamp(1.9rem,3vw,2.5rem)] font-medium leading-none tracking-tight">
-                    Cotización
+                    {ui.quote}
                   </span>
                 </p>
                 <p className="mt-1.5 text-[12.5px] font-medium text-ink-soft">
-                  según alcance del proyecto
+                  {ui.quoteSub}
                 </p>
                 <p className="mt-4 text-[13.5px] leading-relaxed text-ink-soft">{s.text}</p>
                 <div className="mt-auto pt-8">
@@ -637,7 +350,7 @@ function ServiciosPanel({ data }: { data: ServiceGroup }) {
                       href="#proyecto-en-mente"
                       className="group inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-ink px-6 py-3.5 text-[14px] font-semibold text-white transition-transform duration-300 hover:scale-[1.02] active:scale-95"
                     >
-                      <span>{flipWords("Solicitar cotización")}</span>
+                      <span>{flipWords(ui.requestQuote)}</span>
                       <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                     </a>
                   </FlipGroup>
@@ -656,10 +369,10 @@ function ServiciosPanel({ data }: { data: ServiceGroup }) {
         transition={{ duration: 0.55, delay: 0.15, ease: EASE_OUT }}
         className="mt-8 text-center text-[12.5px] leading-relaxed text-ink-soft"
       >
-        <span className="font-semibold uppercase tracking-[0.12em] text-ink">Tarifa: </span>
+        <span className="font-semibold uppercase tracking-[0.12em] text-ink">{ui.rate}</span>
         {data.tarifa}
       </motion.p>
-      <Infraestructura />
+      <Infraestructura lang={lang} />
     </div>
   );
 }
@@ -672,7 +385,10 @@ export function Pricing() {
      cabecera y gobierna tanto Web & Desarrollo como los planes
      de Contenido & Creatividad. */
   const [category, setCategory] = useState<Category>("web");
-  const tiers = tab === "intl" ? INTERNATIONAL : CUBA;
+  const lang = useLang();
+  const copy = PRICING[lang];
+  const ui = copy.ui;
+  const tiers = copy.tiers[tab];
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -695,25 +411,25 @@ export function Pricing() {
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
         <Reveal>
           <p className="label-caps">
-            <SpecialText inView>Tarifas</SpecialText>
+            <SpecialText inView>{ui.eyebrow}</SpecialText>
           </p>
         </Reveal>
         <div className="mt-5 flex flex-wrap items-end justify-between gap-8">
           <MaskLines
             as="h2"
             className="display-2 max-w-xl"
-            lines={[<>Precios claros,</>, <>sin sorpresas.</>]}
+            lines={[<>{ui.title[0]}</>, <>{ui.title[1]}</>]}
           />
           <Reveal delay={0.15}>
             <div
               role="tablist"
-              aria-label="Moneda de tarifas"
+              aria-label={ui.currencyAria}
               className="inline-flex rounded-full border border-black/[0.08] bg-white p-1"
             >
               {(
                 [
-                  ["intl", "Internacional · USD", Globe2],
-                  ["cu", "Nacional · Cuba (CUP)", MapPin],
+                  ["intl", ui.currencyTabs.intl, Globe2],
+                  ["cu", ui.currencyTabs.cu, MapPin],
                 ] as const
               ).map(([id, label, Icon]) => (
                 <button
@@ -755,10 +471,10 @@ export function Pricing() {
         <Reveal delay={0.2} className="mt-10">
           <div
             role="tablist"
-            aria-label="Categorías de servicios"
+            aria-label={ui.categoriesAria}
             className="grid grid-cols-2 gap-1 rounded-[26px] border border-black/[0.08] bg-white p-1 lg:grid-cols-4"
           >
-            {CATEGORIES.map((c) => (
+            {CATEGORY_IDS.map((id) => ({ id, num: CATEGORY_NUMS[id], ...ui.categories[id] })).map((c) => (
               <button
                 key={c.id}
                 role="tab"
@@ -815,7 +531,7 @@ export function Pricing() {
                 −top-3 quedaría recortado por el borde). */}
             {tiers.map((t, i) => (
               <motion.article
-                key={t.name}
+                key={i}
                 initial={{ opacity: 0, y: 36 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6, delay: i * 0.09, ease: EASE_OUT }}
@@ -823,7 +539,7 @@ export function Pricing() {
               >
                 {t.featured && (
                   <span className="absolute -top-3 left-7 z-20 rounded-full bg-lime px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink">
-                    <SpecialText inView>Más popular</SpecialText>
+                    <SpecialText inView>{ui.popular}</SpecialText>
                   </span>
                 )}
                 <GradientBlobCard
@@ -893,7 +609,7 @@ export function Pricing() {
                           : "bg-ink text-white"
                       }`}
                     >
-                      <span>{flipWords("Empezar proyecto")}</span>
+                      <span>{flipWords(ui.startProject)}</span>
                       <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                     </a>
                   </FlipGroup>
@@ -913,28 +629,23 @@ export function Pricing() {
               <Send className="size-4" />
             </span>
             <p className="text-[14px] leading-relaxed text-ink-soft">
-              <strong className="font-semibold text-ink">
-                Trabajo 100 % asíncrono.
-              </strong>{" "}
-              Cero reuniones innecesarias: envías tu brief en 2 minutos por
-              Telegram/WhatsApp y recibes un prototipo vivo en 48 h.
+              <strong className="font-semibold text-ink">{ui.asyncStrong}</strong>{" "}
+              {ui.asyncText}
             </p>
           </div>
         </Reveal>
 
         <Reveal delay={0.1} className="mt-8">
           <p className="text-center text-[12.5px] leading-relaxed text-ink-soft">
-            El ecommerce, las reservas avanzadas, los backends personalizados y
-            las automatizaciones extensas se presupuestan por separado. El
-            presupuesto final depende de las integraciones y la complejidad.
+            {ui.webFootnote}
           </p>
         </Reveal>
         </>
         )}
 
-        {category === "contenido" && <ContenidoPanel currency={tab} />}
-        {category === "auto" && <ServiciosPanel data={AUTOMATIZACION} />}
-        {category === "sistemas" && <ServiciosPanel data={SISTEMAS} />}
+        {category === "contenido" && <ContenidoPanel currency={tab} lang={lang} />}
+        {category === "auto" && <ServiciosPanel data={copy.automation} lang={lang} />}
+        {category === "sistemas" && <ServiciosPanel data={copy.systems} lang={lang} />}
 
         {/* Condiciones comerciales — franjas interactivas (FlowingMenu):
             cada condición es una franja; hover/toque despliega la banda
@@ -943,15 +654,15 @@ export function Pricing() {
         <Reveal className="mt-16" y={44}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">
-              Condiciones comerciales
+              {ui.conditionsTitle}
             </h3>
             <span className="label-caps">
-              <SpecialText inView>Acuerdos claros</SpecialText>
+              <SpecialText inView>{ui.conditionsBadge}</SpecialText>
             </span>
           </div>
-          <CondicionesFlow />
+          <CondicionesFlow lang={lang} />
           <p className="mt-4 text-center text-[12.5px] text-ink-soft">
-            <SpecialText inView>Toca o pasa el cursor por cada franja.</SpecialText>
+            <SpecialText inView>{ui.conditionsHint}</SpecialText>
           </p>
         </Reveal>
       </div>

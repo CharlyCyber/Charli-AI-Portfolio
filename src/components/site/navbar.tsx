@@ -7,6 +7,7 @@ import { FlipGroup, flipWords } from "@/components/ui/flip-links";
 import { SpecialText } from "@/components/ui/special-text";
 import { EASE_OUT } from "./anim";
 import { useLoaderState } from "./loader-store";
+import { useCopy, type Lang } from "@/lib/i18n";
 
 /* ── Botones de la barra superior ──────────────────────────────
    Exactamente los cuatro pedidos, en orden de izquierda a
@@ -18,14 +19,41 @@ import { useLoaderState } from "./loader-store";
    4. Contacto  → #proyecto-en-mente (el bloque «¿Tienes un
       proyecto en mente?» del footer), como píldora CTA a la
       derecha — el último botón de la barra. */
-const NAV_LINKS = [
-  { href: "#servicios", label: "Servicios" },
-  { href: "#proyectos", label: "Proyectos" },
-  { href: "#tarifas", label: "Precios" },
-] as const;
+const NAV_HREFS = ["#servicios", "#proyectos", "#tarifas"] as const;
+
+const COPY: Record<Lang, {
+  links: [string, string, string];
+  contact: string;
+  nav: string;
+  home: string;
+  logoAlt: string;
+  open: string;
+  close: string;
+}> = {
+  es: {
+    links: ["Servicios", "Proyectos", "Precios"],
+    contact: "Contacto",
+    nav: "Navegación principal",
+    home: "CHARLI AI — inicio",
+    logoAlt: "Logotipo de CHARLI AI",
+    open: "Abrir menú",
+    close: "Cerrar menú",
+  },
+  en: {
+    links: ["Services", "Projects", "Pricing"],
+    contact: "Contact",
+    nav: "Main navigation",
+    home: "CHARLI AI — home",
+    logoAlt: "CHARLI AI logo",
+    open: "Open menu",
+    close: "Close menu",
+  },
+};
 
 export function Navbar() {
   const { done } = useLoaderState();
+  const t = useCopy(COPY);
+  const NAV_LINKS = NAV_HREFS.map((href, i) => ({ href, label: t.links[i] }));
   const [hidden, setHidden] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -94,7 +122,7 @@ export function Navbar() {
       transition={{ duration: 0.65, ease: EASE_OUT }}
     >
       <nav
-        aria-label="Navegación principal"
+        aria-label={t.nav}
         className={`mx-auto flex max-w-[1320px] items-center justify-between gap-2 rounded-full border py-2 pl-4 pr-2 transition-all duration-500 ${
           scrolled
             ? "border-black/[0.08] bg-white/80 shadow-[0_8px_40px_-12px_rgba(15,16,17,0.18)] backdrop-blur-xl"
@@ -105,11 +133,11 @@ export function Navbar() {
         <a
           href="#inicio"
           className="flex items-center gap-2.5"
-          aria-label="CHARLI AI — inicio"
+          aria-label={t.home}
         >
           <img
             src="/images/logo.jpeg"
-            alt="Logotipo de CHARLI AI"
+            alt={t.logoAlt}
             decoding="async"
             className="size-8 rounded-full object-cover ring-1 ring-black/10"
           />
@@ -144,7 +172,7 @@ export function Navbar() {
               href="#proyecto-en-mente"
               className="group hidden sm:inline-flex items-center gap-1.5 rounded-full bg-ink px-5 py-2.5 text-[14px] font-medium text-white transition-transform duration-300 hover:scale-[1.03] active:scale-95"
             >
-              <span>{flipWords("Contacto")}</span>
+              <span>{flipWords(t.contact)}</span>
               <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </a>
           </FlipGroup>
@@ -152,7 +180,7 @@ export function Navbar() {
           <button
             className="lg:hidden grid size-10 place-items-center rounded-full border border-black/[0.08] bg-white/70"
             onClick={() => setMobileOpen((v) => !v)}
-            aria-label={mobileOpen ? "Cerrar menú" : "Abrir menú"}
+            aria-label={mobileOpen ? t.close : t.open}
           >
             {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
           </button>
@@ -188,7 +216,7 @@ export function Navbar() {
                   className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-ink px-5 py-3 text-white"
                   onClick={() => setMobileOpen(false)}
                 >
-                  <span>{flipWords("Contacto")}</span>{" "}
+                  <span>{flipWords(t.contact)}</span>{" "}
                   <ArrowUpRight className="size-4" />
                 </a>
               </FlipGroup>

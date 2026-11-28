@@ -217,6 +217,26 @@
   letter-spacing: -0.01em; padding: 4px 0;
   border-bottom: 1px solid color-mix(in srgb, var(--sh-fg) 30%, transparent);
 }
+/* v1.51 — selector de idioma (ES · EN) en el hero */
+.sh-lang {
+  display: inline-flex; align-items: center; gap: 2px; margin: 0 0 18px;
+  padding: 3px 3px 3px 10px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--sh-fg) 16%, transparent);
+  background: color-mix(in srgb, var(--sh-bg) 70%, transparent);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.sh-lang-icon { width: 14px; height: 14px; margin-right: 4px; opacity: 0.6; }
+.sh-lang-btn {
+  min-width: 38px; height: 28px; padding: 0 10px; border-radius: 999px;
+  border: 0; background: transparent; color: inherit; cursor: pointer;
+  font-family: var(--sh-body); font-size: 12px; font-weight: 600;
+  letter-spacing: 0.08em; opacity: 0.55;
+  transition: background-color 0.3s, color 0.3s, opacity 0.3s;
+}
+.sh-lang-btn:hover { opacity: 0.9; }
+.sh-lang-btn[data-active="1"] { background: var(--sh-fg); color: var(--sh-bg); opacity: 1; }
+.sh-lang-btn:focus-visible { outline: 2px solid var(--sh-fg); outline-offset: 2px; }
+
 /* v1.50 — nota de trabajo asíncrono bajo los CTA del hero */
 .sh-async {
   display: flex; align-items: center; gap: 8px; margin: 18px 0 0;

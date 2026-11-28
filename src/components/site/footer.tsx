@@ -16,31 +16,100 @@ import { FlipGroup, flipWords } from "@/components/ui/flip-links";
 import { Magnetic, Reveal } from "./anim";
 import { SpecialText } from "@/components/ui/special-text";
 import { observeIntersection } from "@/lib/perf";
+import { useCopy, type Lang } from "@/lib/i18n";
 
 const Squares = dynamic(() => import("@/components/ui/squares"), {
   ssr: false,
 });
 
-const SERVICES = [
-  "AI Creative Systems",
-  "AI Automation & Agents",
-  "AI Web Experiences",
-  "Investigación y redacción",
-];
-
-/* Plantilla de brief (≈2 minutos) que se abre ya redactada en WhatsApp. */
-const BRIEF_TEXT = encodeURIComponent(
-  "Hola Charli, este es mi brief:\n1) Negocio / marca:\n2) Qué necesito:\n3) Objetivo:\n4) Referencias (links):\n5) Presupuesto y fecha:"
-);
-
-const CAPS = [
-  "Generación visual",
-  "Prompting avanzado",
-  "Bots de Telegram",
-  "Frontend & backend",
-  "Workflows",
-  "Entornos agénticos",
-];
+/* v1.51 — textos por idioma (ES por defecto · EN). */
+const COPY: Record<Lang, {
+  services: string[];
+  caps: string[];
+  kicker: string;
+  headline: string;
+  pitch: string;
+  sendBrief: string;
+  waAria: string;
+  tgAria: string;
+  available: string;
+  pagesLabel: string;
+  pages: [string, string, string];
+  servicesLabel: string;
+  capsLabel: string;
+  contactLabel: string;
+  copyEmail: string;
+  legal: [string, string, string];
+  brief: string;
+}> = {
+  es: {
+    services: [
+      "AI Creative Systems",
+      "AI Automation & Agents",
+      "AI Web Experiences",
+      "Investigación y redacción",
+    ],
+    caps: [
+      "Generación visual",
+      "Prompting avanzado",
+      "Bots de Telegram",
+      "Frontend & backend",
+      "Workflows",
+      "Entornos agénticos",
+    ],
+    kicker: "¿Tienes un proyecto en mente?",
+    headline: "Cero reuniones innecesarias.",
+    pitch:
+      "Envías tu brief en 2 minutos por Telegram/WhatsApp y recibes un prototipo vivo en 48 h. Trabajo 100 % asíncrono.",
+    sendBrief: "Enviar brief",
+    waAria: "Enviar brief por WhatsApp",
+    tgAria: "Enviar brief por Telegram",
+    available: "Disponible para nuevos proyectos",
+    pagesLabel: "Páginas:",
+    pages: ["Inicio", "Proyectos", "Tarifas"],
+    servicesLabel: "Servicios:",
+    capsLabel: "Capacidades:",
+    contactLabel: "Pongámonos en contacto:",
+    copyEmail: "Copiar correo",
+    legal: ["Política de privacidad", "Términos de uso", "Cookies"],
+    /* Plantilla de brief (≈2 minutos) que se abre ya redactada en WhatsApp. */
+    brief:
+      "Hola Charli, este es mi brief:\n1) Negocio / marca:\n2) Qué necesito:\n3) Objetivo:\n4) Referencias (links):\n5) Presupuesto y fecha:",
+  },
+  en: {
+    services: [
+      "AI Creative Systems",
+      "AI Automation & Agents",
+      "AI Web Experiences",
+      "Research & writing",
+    ],
+    caps: [
+      "Visual generation",
+      "Advanced prompting",
+      "Telegram bots",
+      "Frontend & backend",
+      "Workflows",
+      "Agentic environments",
+    ],
+    kicker: "Have a project in mind?",
+    headline: "Zero unnecessary meetings.",
+    pitch:
+      "Send your brief in 2 minutes via Telegram/WhatsApp and get a live prototype in 48 h. 100% async work.",
+    sendBrief: "Send your brief",
+    waAria: "Send your brief via WhatsApp",
+    tgAria: "Send your brief via Telegram",
+    available: "Available for new projects",
+    pagesLabel: "Pages:",
+    pages: ["Home", "Projects", "Pricing"],
+    servicesLabel: "Services:",
+    capsLabel: "Capabilities:",
+    contactLabel: "Get in touch:",
+    copyEmail: "Copy email",
+    legal: ["Privacy policy", "Terms of use", "Cookies"],
+    brief:
+      "Hi Charli, here's my brief:\n1) Business / brand:\n2) What I need:\n3) Goal:\n4) References (links):\n5) Budget and deadline:",
+  },
+};
 
 /* ── Fondo 3D del bloque «¿Tienes un proyecto en mente?» ──────
    Malla de cuadrados (Squares, React Bits): las celdas se elevan
@@ -69,6 +138,7 @@ function FooterSquares() {
 export function Footer() {
   const footerRef = useRef<HTMLElement>(null);
   const [copied, setCopied] = useState(false);
+  const t = useCopy(COPY);
 
   useEffect(() => {
     const el = footerRef.current;
@@ -118,7 +188,7 @@ export function Footer() {
               <Reveal>
                 <p className="label-caps !text-white/40">
                   <SpecialText inView speed={13}>
-                    ¿Tienes un proyecto en mente?
+                    {t.kicker}
                   </SpecialText>
                 </p>
               </Reveal>
@@ -127,11 +197,10 @@ export function Footer() {
                   ya redactada (2 minutos) y el prototipo vivo en 48 h. */}
               <Reveal delay={0.08} className="mt-5 max-w-xl">
                 <p className="text-[clamp(1.35rem,2.4vw,1.9rem)] font-medium leading-[1.2] tracking-tight">
-                  Cero reuniones innecesarias.
+                  {t.headline}
                 </p>
                 <p className="mt-3 text-[15px] leading-relaxed text-white/65">
-                  Envías tu brief en 2 minutos por Telegram/WhatsApp y recibes
-                  un prototipo vivo en 48 h. Trabajo 100 % asíncrono.
+                  {t.pitch}
                 </p>
               </Reveal>
               <Reveal delay={0.12} className="mt-7">
@@ -139,14 +208,14 @@ export function Footer() {
                   <Magnetic className="inline-block">
                     <FlipGroup>
                       <a
-                        href={`https://wa.me/5353463755?text=${BRIEF_TEXT}`}
+                        href={`https://wa.me/5353463755?text=${encodeURIComponent(t.brief)}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        aria-label="Enviar brief por WhatsApp"
+                        aria-label={t.waAria}
                         className="group inline-flex items-center gap-2.5 rounded-full bg-lime px-8 py-4 text-[15px] font-semibold text-ink transition-transform duration-300 hover:scale-[1.04] active:scale-95"
                       >
                         <MessageCircle className="size-4" />
-                        <span>{flipWords("Enviar brief")}</span>
+                        <span>{flipWords(t.sendBrief)}</span>
                         <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                       </a>
                     </FlipGroup>
@@ -156,7 +225,7 @@ export function Footer() {
                       href="https://t.me/charliAI"
                       target="_blank"
                       rel="noopener noreferrer"
-                      aria-label="Enviar brief por Telegram"
+                      aria-label={t.tgAria}
                       className="group inline-flex items-center gap-2.5 rounded-full border border-white/20 px-7 py-4 text-[15px] font-semibold text-white transition-colors duration-300 hover:border-lime hover:text-lime"
                     >
                       <Send className="size-4" />
@@ -175,7 +244,7 @@ export function Footer() {
                 </span>
                 <span className="text-[13px] font-medium text-lime">
                   <SpecialText inView delay={0.25} speed={12}>
-                    Disponible para nuevos proyectos
+                    {t.available}
                   </SpecialText>
                 </span>
               </div>
@@ -188,15 +257,15 @@ export function Footer() {
       <div className="relative mx-auto max-w-[1320px] px-4 py-14 sm:px-6">
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_1.4fr]">
           {/* pages */}
-          <nav aria-label="Páginas">
+          <nav aria-label={t.pagesLabel.replace(":", "")}>
             <p className="label-caps !text-white/40">
-              <SpecialText inView>Páginas:</SpecialText>
+              <SpecialText inView>{t.pagesLabel}</SpecialText>
             </p>
             <ul className="mt-5 space-y-2.5 text-[14.5px]">
               {[
-                { href: "#inicio", label: "Inicio" },
-                { href: "#proyectos", label: "Proyectos" },
-                { href: "#tarifas", label: "Tarifas" },
+                { href: "#inicio", label: t.pages[0] },
+                { href: "#proyectos", label: t.pages[1] },
+                { href: "#tarifas", label: t.pages[2] },
               ].map((l, i) => (
                 <li key={l.href}>
                   <a href={l.href} className="footer-link">
@@ -212,11 +281,11 @@ export function Footer() {
           {/* services */}
           <div>
             <p className="label-caps !text-white/40">
-              <SpecialText inView>Servicios:</SpecialText>
+              <SpecialText inView>{t.servicesLabel}</SpecialText>
             </p>
             <ul className="mt-5 space-y-2.5 text-[14.5px]">
-              {SERVICES.map((s, i) => (
-                <li key={s}>
+              {t.services.map((s, i) => (
+                <li key={i}>
                   <a href="#servicios" className="footer-link">
                     <SpecialText inView delay={i * 0.07} speed={13}>
                       {s}
@@ -230,11 +299,11 @@ export function Footer() {
           {/* capabilities */}
           <div>
             <p className="label-caps !text-white/40">
-              <SpecialText inView>Capacidades:</SpecialText>
+              <SpecialText inView>{t.capsLabel}</SpecialText>
             </p>
             <ul className="mt-5 space-y-2.5 text-[14.5px]">
-              {CAPS.map((c, i) => (
-                <li key={c}>
+              {t.caps.map((c, i) => (
+                <li key={i}>
                   <a href="#servicios" className="footer-link">
                     <SpecialText inView delay={i * 0.07} speed={14}>
                       {c}
@@ -249,7 +318,7 @@ export function Footer() {
           <div>
             <p className="label-caps !text-white/40">
               <SpecialText inView speed={13}>
-                Pongámonos en contacto:
+                {t.contactLabel}
               </SpecialText>
             </p>
             <div className="mt-5 space-y-3">
@@ -264,7 +333,7 @@ export function Footer() {
                 </a>
                 <button
                   onClick={copyEmail}
-                  aria-label="Copiar correo"
+                  aria-label={t.copyEmail}
                   className="grid size-8 place-items-center rounded-full border border-white/15 text-white/70 transition hover:border-white/40 hover:text-white"
                 >
                   {copied ? (
@@ -310,11 +379,11 @@ export function Footer() {
           </p>
           <ul className="flex items-center gap-5 text-[12.5px] text-white/40">
             {[
-              { href: "#", label: "Política de privacidad" },
-              { href: "#", label: "Términos de uso" },
-              { href: "#", label: "Cookies" },
+              { href: "#", label: t.legal[0] },
+              { href: "#", label: t.legal[1] },
+              { href: "#", label: t.legal[2] },
             ].map((l, i) => (
-              <li key={l.label}>
+              <li key={i}>
                 <a href={l.href} className="transition-colors hover:text-white">
                   <SpecialText inView delay={i * 0.1} speed={15}>
                     {l.label}
