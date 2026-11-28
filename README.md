@@ -29,6 +29,29 @@ servicios, proyectos, tarifas (USD/CUP) y contacto — en español (por defecto)
 > FlowingMenu: React Bits (flowing-menu.tsx, con extensión táctil propia) · Squares:
 > React Bits (squares.tsx)
 
+## ✨ Novedades v1.52 — Cambio de idioma fluido (sin congelones)
+
+- **Causa medida** (build de producción, perfil de CPU): al pulsar EN el sitio
+  se bloqueaba ~1,7 s. El 97 % era `renderer.setSize` del lanyard 3D: el texto
+  en inglés cambia la altura de "Sobre mí" un 1–3,5 %, el ResizeObserver
+  disparaba y three.js re-reservaba al instante un buffer MSAA enorme.
+- **Lanyard**: los cambios pequeños solo de altura (< 5 %) ya no re-dimensionan
+  el renderer (el canvas se estira por CSS y el hit-test usa su rect real);
+  los medianos se aplican con debounce + `requestIdleCallback`, y los de ancho
+  en el siguiente frame.
+- **Footer (cuadrados 3D)**: `setSize(…, false)` y sin reconstruir la escena
+  cuando solo varía un poco la altura.
+- **Idioma como contexto de React con `startTransition`**: el botón ES · EN se
+  resalta al instante y el contenido se traduce como render no urgente e
+  interrumpible.
+- **Textos con efecto decode**: solo re-animan los que están en pantalla; los
+  de fuera reciben el texto nuevo directamente.
+- **Carrusel horizontal**: al traducir solo se re-miden las palabras gigantes
+  (lectura/escritura por lotes, un único layout); las animaciones de scroll ya
+  no se reconstruyen.
+- Resultado: tarea larga máxima **1.689 ms → <200 ms** (en CPU de sandbox con
+  GPU por software; en un equipo real, bastante menos).
+
 ## ✨ Novedades v1.51 — Sitio bilingüe: español (por defecto) e inglés
 
 - **Selector de idioma ES · EN en el hero**, sobre el texto de presentación

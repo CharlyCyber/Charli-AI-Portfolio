@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
+import { LangProvider } from "@/lib/i18n";
 
 /* Dominio real de ESTE sitio (v1.47): antes apuntaba a
    portafolio-charli.vercel.app, que sirve el portafolio antiguo,
@@ -78,7 +79,7 @@ export default function RootLayout({
   return (
     <html lang="es" suppressHydrationWarning>
       <body className="antialiased bg-background text-foreground">
-        {children}
+        <LangProvider>{children}</LangProvider>
         <Toaster />
       </body>
     </html>

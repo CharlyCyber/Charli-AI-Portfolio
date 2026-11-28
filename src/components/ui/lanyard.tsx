@@ -1527,13 +1527,84 @@ const Lanyard = ({
       }
     };
 
-    const resize = () => {
-      view.width = Math.max(1, container.clientWidth);
-      view.height = Math.max(1, container.clientHeight);
+    /* CHARLI v1.52 — redimensionado sin bloqueos.
+       El lienzo cubre TODA la sección, así que renderer.setSize()
+       re-asigna un búfer de dibujo enorme (ancho × alto de la
+       sección × DPR, con MSAA): es la operación más cara del sitio.
+       Cuando cambia el idioma, los párrafos cambian de longitud y la
+       sección crece/encoge unos píxeles: antes eso disparaba un
+       setSize síncrono en el mismo frame que el re-render (el sitio
+       se congelaba). Ahora:
+       · se ignoran las notificaciones sin cambio real de tamaño;
+       · los cambios de ANCHO o de alto grandes (rotación, ventana)
+         se aplican en el siguiente frame, como antes;
+       · los cambios MÍNIMOS de solo ALTO (< 5 %, p. ej. el cambio de
+         idioma: 1–3,5 % medido) no re-asignan el búfer: el lienzo se
+         estira por CSS (width/height 100 %) — imperceptible — y el
+         hit-testing sigue exacto porque normaliza con el rect real;
+         las fracciones de reposo (size/strapLength) también, porque
+         son proporcionales al alto;
+       · los cambios moderados de solo ALTO (5–20 %) esperan a que el
+         contenido se asiente (debounce) y se aplican en tiempo
+         ocioso. */
+    let sizedW = 0;
+    let sizedH = 0;
+    let resizeRaf = 0;
+    let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+    let resizeIdle = 0;
+    type IdleWin = Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const idleWin = window as IdleWin;
+
+    const applySize = () => {
+      resizeRaf = 0;
+      resizeIdle = 0;
+      if (!alive) return;
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      if (w === sizedW && h === sizedH) return;
+      sizedW = w;
+      sizedH = h;
+      view.width = w;
+      view.height = h;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
       renderer.setSize(view.width, view.height, false);
       apply();
       render();
+    };
+
+    const cancelPendingResize = () => {
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      if (resizeTimer !== undefined) clearTimeout(resizeTimer);
+      if (resizeIdle) idleWin.cancelIdleCallback?.(resizeIdle);
+      resizeRaf = 0;
+      resizeTimer = undefined;
+      resizeIdle = 0;
+    };
+
+    const resize = () => {
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      if (w === sizedW && h === sizedH) return;
+      const heightOnly = w === sizedW && sizedH > 0;
+      const drift = heightOnly ? Math.abs(h - sizedH) / sizedH : 1;
+      cancelPendingResize();
+      if (drift < 0.05) return;
+      const small = drift < 0.2;
+      if (!small) {
+        resizeRaf = requestAnimationFrame(applySize);
+        return;
+      }
+      resizeTimer = setTimeout(() => {
+        resizeTimer = undefined;
+        if (typeof idleWin.requestIdleCallback === "function") {
+          resizeIdle = idleWin.requestIdleCallback(applySize, { timeout: 1500 });
+        } else {
+          resizeRaf = requestAnimationFrame(applySize);
+        }
+      }, 450);
     };
 
     const resizeObserver = new ResizeObserver(resize);
@@ -1554,11 +1625,12 @@ const Lanyard = ({
     document.addEventListener('visibilitychange', onVisibility);
 
     applyRef.current = apply;
-    resize();
+    applySize();
 
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
+      cancelPendingResize();
       applyRef.current = null;
       syncListeners(false);
       resizeObserver.disconnect();

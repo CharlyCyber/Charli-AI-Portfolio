@@ -136,6 +136,54 @@ export default function HorizontalScroll({
     };
   }, []);
 
+  /* ── Tamaño uniforme de las palabras gigantes ──
+     TODAS las palabras usan el mismo font-size: el de la más larga,
+     que es la que limita — medimos el ancho natural de cada palabra
+     al tamaño base (20vw de la clase) y aplicamos a todas el mínimo
+     de los tamaños que las harían ~92vw de ancho. Así comparten
+     altura de letra, línea base y proporción de un slide al
+     siguiente. offsetWidth es de layout: no le afecta la transform x
+     del barrido. Se re-mide cuando las fuentes terminan de cargar y
+     es idempotente (reset → medir → fijar).
+     v1.52: efecto PROPIO (depende de las palabras): al cambiar de
+     idioma solo se re-mide, sin reconstruir las animaciones de
+     scroll; y en 3 fases por lotes (resetear todo → leer todo →
+     escribir todo) = UN solo layout forzado en vez de uno por
+     palabra. */
+  useEffect(() => {
+    const ul = ulRef.current;
+    const section = sectionRef.current;
+    if (!ul || !section) return;
+    const fitWords = () => {
+      if (!section.isConnected) return;
+      const vw = window.innerWidth;
+      const pairs: { heading: HTMLHeadingElement; span: HTMLElement }[] = [];
+      for (const item of Array.from(ul.querySelectorAll<HTMLLIElement>(":scope > li"))) {
+        const heading = item.querySelector("h2");
+        const span = heading?.querySelector("span");
+        if (heading && span) pairs.push({ heading, span });
+      }
+      if (pairs.length === 0) return;
+      for (const { heading } of pairs) heading.style.fontSize = ""; // 20vw de la clase
+      const sizeVws = pairs.map(({ span }) => {
+        const natural = span.offsetWidth; // ancho al 20vw
+        return natural > 0 ? Math.min(20, (20 * 0.92 * vw) / natural) : 20;
+      });
+      const uniform = Math.min(...sizeVws);
+      for (const { heading } of pairs) heading.style.fontSize = `${uniform.toFixed(2)}vw`;
+    };
+    fitWords();
+    let alive = true;
+    document.fonts.ready.then(() => {
+      if (alive) fitWords();
+    });
+    return () => {
+      alive = false;
+    };
+  }, [slides, geoKey]);
+
+  const slideCount = slides.length;
+
   useEffect(() => {
     const ul = ulRef.current;
     const section = sectionRef.current;
@@ -157,40 +205,6 @@ export default function HorizontalScroll({
     for (const card of infoCards) {
       card.style.removeProperty("opacity");
     }
-
-    /* ── Tamaño uniforme de las palabras gigantes ──
-       TODAS las palabras usan el mismo font-size: el de la más larga
-       (AUTODIDACTA), que es la que limita — medimos el ancho natural
-       de cada palabra al tamaño base (20vw de la clase) y aplicamos
-       a todas el mínimo de los tamaños que las harían ~92vw de
-       ancho. Así comparten altura de letra, línea base y proporción
-       de un slide al siguiente (las más cortas simplemente ocupan
-       menos ancho). offsetWidth es de layout: no le afecta la
-       transform x del barrido. Se re-mide cuando las fuentes
-       terminan de cargar (métricas definitivas) y es idempotente
-       (reset → medir → fijar), lo que lo hace seguro en StrictMode. */
-    const fitWords = () => {
-      if (!section.isConnected) return;
-      const vw = window.innerWidth;
-      const headings: HTMLHeadingElement[] = [];
-      const sizeVws: number[] = [];
-      for (const item of items) {
-        const heading = item.querySelector("h2");
-        const span = heading?.querySelector("span");
-        if (!heading || !span) continue;
-        heading.style.fontSize = ""; // vuelve al 20vw de la clase
-        const natural = span.offsetWidth; // ancho al 20vw
-        headings.push(heading);
-        sizeVws.push(natural > 0 ? Math.min(20, (20 * 0.92 * vw) / natural) : 20);
-      }
-      if (headings.length === 0) return;
-      const uniform = Math.min(...sizeVws); // el tamaño de AUTODIDACTA
-      for (const heading of headings) {
-        heading.style.fontSize = `${uniform.toFixed(2)}vw`;
-      }
-    };
-    fitWords();
-    document.fonts.ready.then(fitWords);
 
     const cleanups: Array<() => void> = [];
 
@@ -313,7 +327,10 @@ export default function HorizontalScroll({
     return () => {
       for (const stop of cleanups) stop();
     };
-  }, [slides, geoKey]);
+    /* Las animaciones de scroll dependen solo del NÚMERO de slides y
+       de la geometría: los <li>/<h2> son estables entre idiomas
+       (key = slide.id), así que no se reconstruyen al traducir. */
+  }, [slideCount, geoKey]);
 
   return (
     <div id={id} className="relative overflow-x-clip">
