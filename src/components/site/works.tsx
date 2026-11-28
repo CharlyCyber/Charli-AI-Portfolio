@@ -29,6 +29,7 @@ import { Reveal } from "./anim";
 import { SpecialText } from "@/components/ui/special-text";
 import { LazyVideo } from "@/components/ui/lazy-video";
 import HeroText from "@/components/ui/hero-shutter-text";
+import { useCopy, useLang, type Lang } from "@/lib/i18n";
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
@@ -41,6 +42,7 @@ type WorkLink = {
 };
 
 type Work = {
+  id: string;
   name: string;
   desc: string;
   /** Imagen de fondo a sangre completa */
@@ -59,67 +61,171 @@ type Work = {
   niche: string;
 };
 
-const WORKS: Work[] = [
-  {
-    name: "Telegram Intelligence Bot",
-    desc: "Sistema que integra tres APIs para recuperar, organizar y presentar información audiovisual con imágenes a partir de una sola llamada.",
-    shots: ["/images/telegram-demo-1.jpg", "/images/telegram-demo-2.jpg"],
-    shotAlts: [
-      "Bot Audiovisual en Telegram: búsqueda de Matrix con la lista numerada de coincidencias",
-      "Bot Audiovisual en Telegram: ficha de Matrix (1999) con póster, tipo y sinopsis",
-    ],
-    repo: "CharlyCyber/Telegram-Visual-Bot",
-    year: "2025",
-    niche: "Bots & APIs",
-  },
-  {
-    name: "AI Intelligence Agent",
-    desc: "Agente orientado al seguimiento de novedades de IA y rankings de benchmarks, para facilitar la investigación y mantenerse actualizado.",
-    img: "/images/work-ranking.jpg",
-    alt: "Leaderboard del Ranking-IA: puntuaciones ELO de GPT-5.2, Claude Opus 4.5, Gemini 3 Pro, Grok 4.1 y DeepSeek V4, difuminado hacia abajo",
-    repo: "CharlyCyber/Ranking-IA",
-    year: "2026",
-    niche: "AI Agents",
-  },
-  {
-    name: "Diseños Webs",
-    desc: "Diseño web a medida: identidades visuales, landings y portafolios reales desplegados en línea — del concepto al código.",
-    mockup: {
-      img: "/images/work-disenos-web.jpg",
-      alt:
-        "Muestra de diseño web: página de inicio de pupita's, gestora de redes sociales, con titular grande y elementos flotantes",
-      url: "https://pupitas-manager.vercel.app",
-      host: "pupitas-manager.vercel.app",
+/* v1.51 — textos por idioma. `id` estable entre idiomas: las
+   tarjetas NO deben remontarse al cambiar de idioma (la línea de
+   tiempo GSAP del apilado guarda referencias a sus nodos). */
+const SHOTS = ["/images/telegram-demo-1.jpg", "/images/telegram-demo-2.jpg"];
+
+const WORKS: Record<Lang, Work[]> = {
+  es: [
+    {
+      id: "telegram",
+      name: "Telegram Intelligence Bot",
+      desc: "Sistema que integra tres APIs para recuperar, organizar y presentar información audiovisual con imágenes a partir de una sola llamada.",
+      shots: SHOTS,
+      shotAlts: [
+        "Bot Audiovisual en Telegram: búsqueda de Matrix con la lista numerada de coincidencias",
+        "Bot Audiovisual en Telegram: ficha de Matrix (1999) con póster, tipo y sinopsis",
+      ],
+      repo: "CharlyCyber/Telegram-Visual-Bot",
+      year: "2025",
+      niche: "Bots & APIs",
     },
-    links: [
-      {
-        label: "pupitas-manager.vercel.app",
+    {
+      id: "ranking",
+      name: "AI Intelligence Agent",
+      desc: "Agente orientado al seguimiento de novedades de IA y rankings de benchmarks, para facilitar la investigación y mantenerse actualizado.",
+      img: "/images/work-ranking.jpg",
+      alt: "Leaderboard del Ranking-IA: puntuaciones ELO de GPT-5.2, Claude Opus 4.5, Gemini 3 Pro, Grok 4.1 y DeepSeek V4, difuminado hacia abajo",
+      repo: "CharlyCyber/Ranking-IA",
+      year: "2026",
+      niche: "AI Agents",
+    },
+    {
+      id: "web",
+      name: "Diseños Webs",
+      desc: "Diseño web a medida: identidades visuales, landings y portafolios reales desplegados en línea — del concepto al código.",
+      mockup: {
+        img: "/images/work-disenos-web.jpg",
+        alt:
+          "Muestra de diseño web: página de inicio de pupita's, gestora de redes sociales, con titular grande y elementos flotantes",
         url: "https://pupitas-manager.vercel.app",
-        tag: "Nuevo",
+        host: "pupitas-manager.vercel.app",
       },
-      {
-        label: "portafolio-charli.vercel.app",
-        url: "https://portafolio-charli.vercel.app",
-        tag: "Antiguo",
+      links: [
+        {
+          label: "pupitas-manager.vercel.app",
+          url: "https://pupitas-manager.vercel.app",
+          tag: "Nuevo",
+        },
+        {
+          label: "portafolio-charli.vercel.app",
+          url: "https://portafolio-charli.vercel.app",
+          tag: "Antiguo",
+        },
+      ],
+      year: "2026",
+      niche: "Diseño Web",
+    },
+    {
+      id: "webadn",
+      name: "WebADN",
+      desc: "Compilador de contexto e ingeniería inversa para agentes de IA: extrae el ADN visual y de movimiento de cualquier web y genera un kit listo para construir y medir.",
+      img: "/images/work-webadn.jpg",
+      alt: "Dashboard de WebADN: vista Extraer con formulario de web de referencia, nicho y botón de acción en acento lima",
+      repo: "CharlyCyber/WebADN",
+      year: "2026",
+      niche: "AI DevTools",
+    },
+  ],
+  en: [
+    {
+      id: "telegram",
+      name: "Telegram Intelligence Bot",
+      desc: "A system that combines three APIs to retrieve, organize and present audiovisual information with images from a single request.",
+      shots: SHOTS,
+      shotAlts: [
+        "Audiovisual bot on Telegram: a search for Matrix with the numbered list of matches",
+        "Audiovisual bot on Telegram: Matrix (1999) card with poster, type and synopsis",
+      ],
+      repo: "CharlyCyber/Telegram-Visual-Bot",
+      year: "2025",
+      niche: "Bots & APIs",
+    },
+    {
+      id: "ranking",
+      name: "AI Intelligence Agent",
+      desc: "An agent that tracks AI news and benchmark rankings, making research easier and keeping you up to date.",
+      img: "/images/work-ranking.jpg",
+      alt: "Ranking-IA leaderboard: ELO scores for GPT-5.2, Claude Opus 4.5, Gemini 3 Pro, Grok 4.1 and DeepSeek V4, fading out at the bottom",
+      repo: "CharlyCyber/Ranking-IA",
+      year: "2026",
+      niche: "AI Agents",
+    },
+    {
+      id: "web",
+      name: "Web Designs",
+      desc: "Custom web design: visual identities, landing pages and real portfolios deployed online — from concept to code.",
+      mockup: {
+        img: "/images/work-disenos-web.jpg",
+        alt:
+          "Web design sample: homepage for pupita's, a social media manager, with a large headline and floating elements",
+        url: "https://pupitas-manager.vercel.app",
+        host: "pupitas-manager.vercel.app",
       },
-    ],
-    year: "2026",
-    niche: "Diseño Web",
+      links: [
+        {
+          label: "pupitas-manager.vercel.app",
+          url: "https://pupitas-manager.vercel.app",
+          tag: "New",
+        },
+        {
+          label: "portafolio-charli.vercel.app",
+          url: "https://portafolio-charli.vercel.app",
+          tag: "Old",
+        },
+      ],
+      year: "2026",
+      niche: "Web Design",
+    },
+    {
+      id: "webadn",
+      name: "WebADN",
+      desc: "A context compiler and reverse-engineering tool for AI agents: it extracts the visual and motion DNA of any website and generates a kit ready to build and measure.",
+      img: "/images/work-webadn.jpg",
+      alt: "WebADN dashboard: Extract view with a reference-site form, niche field and a lime action button",
+      repo: "CharlyCyber/WebADN",
+      year: "2026",
+      niche: "AI DevTools",
+    },
+  ],
+};
+
+const COPY: Record<Lang, {
+  title: string;
+  motionTitle: string;
+  motionDesc: string;
+  motionChip: string;
+  repoAria: (repo: string) => string;
+  copyAria: string;
+  linkAria: (label: string) => string;
+}> = {
+  es: {
+    title: "Proyectos destacados",
+    motionTitle: "Motion & Diseño Gráfico",
+    motionDesc:
+      "Collage en movimiento con piezas de diseño gráfico seleccionadas: carteles, flyers y sistemas visuales para marcas reales.",
+    motionChip: "Showreel en loop",
+    repoAria: (repo) => `Ver el repositorio ${repo} en GitHub`,
+    copyAria: "Copiar comando de clonación",
+    linkAria: (label) => `Abrir ${label} en una pestaña nueva`,
   },
-  {
-    name: "WebADN",
-    desc: "Compilador de contexto e ingeniería inversa para agentes de IA: extrae el ADN visual y de movimiento de cualquier web y genera un kit listo para construir y medir.",
-    img: "/images/work-webadn.jpg",
-    alt: "Dashboard de WebADN: vista Extraer con formulario de web de referencia, nicho y botón de acción en acento lima",
-    repo: "CharlyCyber/WebADN",
-    year: "2026",
-    niche: "AI DevTools",
+  en: {
+    title: "Featured projects",
+    motionTitle: "Motion & Graphic Design",
+    motionDesc:
+      "A moving collage of selected graphic design work: posters, flyers and visual systems for real brands.",
+    motionChip: "Looping showreel",
+    repoAria: (repo) => `View the ${repo} repository on GitHub`,
+    copyAria: "Copy clone command",
+    linkAria: (label) => `Open ${label} in a new tab`,
   },
-];
+};
 
 /* ── Chip de repositorio: comando `gh repo clone` + copiar ──── */
 function RepoChip({ repo }: { repo: string }) {
   const [copied, setCopied] = useState(false);
+  const t = useCopy(COPY);
   const cmd = `gh repo clone ${repo}`;
 
   const copy = async () => {
@@ -146,7 +252,7 @@ function RepoChip({ repo }: { repo: string }) {
         href={`https://github.com/${repo}`}
         target="_blank"
         rel="noreferrer"
-        aria-label={`Ver el repositorio ${repo} en GitHub`}
+        aria-label={t.repoAria(repo)}
         className="group/repo flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-white/15 bg-black/45 px-3 py-2 backdrop-blur-sm transition-colors duration-300 hover:border-lime/60"
       >
         <Terminal className="size-3.5 shrink-0 text-lime" aria-hidden="true" />
@@ -163,7 +269,7 @@ function RepoChip({ repo }: { repo: string }) {
       <button
         type="button"
         onClick={copy}
-        aria-label="Copiar comando de clonación"
+        aria-label={t.copyAria}
         className="flex shrink-0 cursor-pointer items-center rounded-lg border border-white/15 bg-black/45 px-2.5 text-white/60 backdrop-blur-sm transition-colors duration-300 hover:border-lime/60 hover:text-lime"
       >
         {copied ? (
@@ -178,6 +284,7 @@ function RepoChip({ repo }: { repo: string }) {
 
 /* ── Chips de enlaces externos (muestras desplegadas en línea) ── */
 function LinkChips({ links }: { links: WorkLink[] }) {
+  const t = useCopy(COPY);
   return (
     <div className="mt-3 grid w-full max-w-lg gap-2">
       {links.map((l) => (
@@ -186,7 +293,7 @@ function LinkChips({ links }: { links: WorkLink[] }) {
           href={l.url}
           target="_blank"
           rel="noreferrer"
-          aria-label={`Abrir ${l.label} en una pestaña nueva`}
+          aria-label={t.linkAria(l.label)}
           className="group/link flex items-center gap-2 rounded-lg border border-white/15 bg-black/45 px-3 py-2 backdrop-blur-sm transition-colors duration-300 hover:border-lime/60"
         >
           <ArrowUpRight
@@ -214,7 +321,7 @@ function LinkChips({ links }: { links: WorkLink[] }) {
 }
 
 /* ── Stack anclado de tarjetas (efecto Skiper 17) ─────────────── */
-function StickyWorks({ works }: { works: typeof WORKS }) {
+function StickyWorks({ works }: { works: Work[] }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const stickyRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLElement | null)[]>([]);
@@ -308,7 +415,7 @@ function StickyWorks({ works }: { works: typeof WORKS }) {
         <div className="relative h-[90%] max-h-[900px] w-full max-w-sm overflow-hidden rounded-[24px] bg-ink shadow-[0_48px_96px_-40px_rgba(15,16,17,0.5)] sm:max-w-md sm:rounded-[28px] md:max-w-lg lg:max-w-xl xl:max-w-2xl 2xl:max-w-3xl">
           {works.map((work, i) => (
             <article
-              key={work.name}
+              key={work.id}
               ref={(el) => {
                 cardRefs.current[i] = el;
               }}
@@ -442,6 +549,8 @@ function StickyWorks({ works }: { works: typeof WORKS }) {
 }
 
 export function Works() {
+  const lang = useLang();
+  const t = COPY[lang];
   return (
     <section id="proyectos" className="py-20 sm:py-28">
       {/* v1.45: cabecera reducida a «Proyectos destacados» a secas
@@ -451,16 +560,17 @@ export function Works() {
           aria-label del h2 da el texto limpio a lectores de
           pantalla; las letras animadas son decorativas. */}
       <div className="relative z-40 mx-auto max-w-[1320px] bg-paper px-4 sm:px-6">
-        <h2 aria-label="Proyectos destacados" className="text-center">
+        <h2 aria-label={t.title} className="text-center">
           <span aria-hidden="true">
-            <HeroText text="Proyectos destacados" />
+            {/* key por idioma: el shutter recalcula sus letras */}
+            <HeroText key={lang} text={t.title} />
           </span>
         </h2>
       </div>
 
       {/* ── Los 3 proyectos bajo el efecto de tarjetas apiladas ── */}
       <div className="mt-10 sm:mt-14">
-        <StickyWorks works={WORKS} />
+        <StickyWorks works={WORKS[lang]} />
       </div>
 
       {/* ── Motion gallery: un único vídeo grande horizontal ──
@@ -472,12 +582,12 @@ export function Works() {
           competir directamente con el overlay en el contexto raíz. */}
       <div className="relative z-40 mx-auto mt-6 max-w-[1320px] px-4 sm:mt-8 sm:px-6">
         <MotionCard
-          index={WORKS.length}
+          index={WORKS[lang].length}
           src="/videos/works-ticker.mp4"
-          title="Motion & Diseño Gráfico"
-          desc="Collage en movimiento con piezas de diseño gráfico seleccionadas: carteles, flyers y sistemas visuales para marcas reales."
+          title={t.motionTitle}
+          desc={t.motionDesc}
           tag="Motion Gallery"
-          chip="Showreel en loop"
+          chip={t.motionChip}
         />
       </div>
     </section>

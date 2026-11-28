@@ -6,9 +6,34 @@ import { EASE_OUT, Magnetic } from "./anim";
 import { SpecialText } from "@/components/ui/special-text";
 import { useLoaderState } from "./loader-store";
 import { cookieStore } from "./cookie-store";
+import { useCopy, type Lang } from "@/lib/i18n";
+
+const COPY: Record<Lang, {
+  aria: string;
+  text: string;
+  policy: string;
+  necessary: string;
+  all: string;
+}> = {
+  es: {
+    aria: "Consentimiento de cookies",
+    text: "Usamos cookies para mejorar tu experiencia y analizar el tráfico.",
+    policy: "Política de cookies",
+    necessary: "Solo necesarias",
+    all: "Aceptar todas",
+  },
+  en: {
+    aria: "Cookie consent",
+    text: "We use cookies to improve your experience and analyze traffic.",
+    policy: "Cookie policy",
+    necessary: "Necessary only",
+    all: "Accept all",
+  },
+};
 
 export function CookieBanner() {
   const { done } = useLoaderState();
+  const copy = useCopy(COPY);
   const [visible, setVisible] = useState(false);
   const [dismissed, setDismissed] = useState(true);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -65,7 +90,7 @@ export function CookieBanner() {
       {visible && !dismissed && (
         <motion.div
           role="dialog"
-          aria-label="Consentimiento de cookies"
+          aria-label={copy.aria}
           className="pointer-events-none fixed inset-x-0 bottom-0 z-[160] flex justify-center px-4 pb-4 sm:pb-6"
           initial={{ y: 120, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
@@ -77,9 +102,9 @@ export function CookieBanner() {
             className="pointer-events-auto flex w-full max-w-[760px] flex-col gap-4 rounded-3xl border border-white/10 bg-[#0f1011]/90 p-4 shadow-2xl backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-5"
           >
             <p className="text-[13px] leading-relaxed text-white/70">
-              Usamos cookies para mejorar tu experiencia y analizar el tráfico.{" "}
+              {copy.text}{" "}
               <a href="#" className="font-medium text-lime underline underline-offset-2">
-                Política de cookies
+                {copy.policy}
               </a>
             </p>
             <div className="flex shrink-0 items-center gap-2">
@@ -88,7 +113,7 @@ export function CookieBanner() {
                 className="rounded-full border border-white/15 px-4 py-2.5 text-[12.5px] font-medium text-white/80 transition-colors hover:border-white/40 hover:text-white"
               >
                 <SpecialText inView speed={16}>
-                  Solo necesarias
+                  {copy.necessary}
                 </SpecialText>
               </button>
               <Magnetic>
@@ -97,7 +122,7 @@ export function CookieBanner() {
                   className="rounded-full bg-lime px-5 py-2.5 text-[12.5px] font-semibold text-ink transition-transform hover:scale-105 active:scale-95"
                 >
                   <SpecialText inView delay={0.15} speed={16}>
-                    Aceptar todas
+                    {copy.all}
                   </SpecialText>
                 </button>
               </Magnetic>

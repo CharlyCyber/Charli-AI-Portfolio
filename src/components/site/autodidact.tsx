@@ -12,33 +12,97 @@ import {
   isCoarsePointer,
   observeIntersection,
 } from "@/lib/perf";
+import { useLang, type Lang } from "@/lib/i18n";
 const Lanyard = dynamic(() => import("@/components/ui/lanyard"), {
   ssr: false,
 });
 
-const CHAT = [
-  { from: "client", text: "¡Hola! Necesito una landing para mi negocio, con animaciones y formularios." },
-  { from: "charli", text: "¡Hola! Perfecto. Antes de diseñar, cuéntame tu marca, público y objetivos: la IA acelera el proceso, pero la estrategia la definimos juntos." },
-  { from: "client", text: "Me encantaría algo premium, oscuro, con motion." },
-  { from: "charli", text: "Vamos con eso. Te preparo concepto visual, estructura orientada a conversión y una primera versión interactiva esta semana." },
-];
+/* v1.51 — textos por idioma (ES por defecto · EN). */
+type ChatMsg = { from: "client" | "charli"; text: string };
 
-const MARQUEE_ITEMS = [
-  "Generación visual",
-  "Prompting avanzado",
-  "Agentes de IA",
-  "Integraciones de APIs",
-  "Bots de Telegram",
-  "Workflows",
-  "Frontend",
-  "Backend",
-  "Motion",
-  "No-Low-Code",
-];
+const COPY: Record<Lang, {
+  eyebrow: string;
+  title: [string, string, string, string, string];
+  intro: string;
+  introTools: string;
+  introOutro: string;
+  noLowCode: string;
+  live: string;
+  clientMeta: string;
+  charliMeta: string;
+  chat: ChatMsg[];
+  marquee: string[];
+}> = {
+  es: {
+    eyebrow: "Sobre mí",
+    title: ["Creador tecnológico autodidacta", "en la intersección de ", "IA, diseño", " y ", "código"],
+    intro:
+      "Más de 2 años utilizando herramientas de IA con actualización constante sobre nuevos modelos, herramientas, técnicas y avances del sector. Experiencia práctica con IDEs y entornos de programación asistida y agéntica: ",
+    introTools: "Cursor, Claude Code, Google Antigravity, OpenCode y Codex",
+    introOutro:
+      ". Enfoque No-Low-Code: trabajo directamente con código y construyo soluciones personalizadas — la IA acelera el flujo, pero el criterio técnico y la revisión de resultados siempre son humanos.",
+    noLowCode: "Enfoque No-Low-Code",
+    live: "Colaboración en tiempo real",
+    clientMeta: "Cliente · ahora",
+    charliMeta: "CHARLI · escribiendo…",
+    chat: [
+      { from: "client", text: "¡Hola! Necesito una landing para mi negocio, con animaciones y formularios." },
+      { from: "charli", text: "¡Hola! Perfecto. Antes de diseñar, cuéntame tu marca, público y objetivos: la IA acelera el proceso, pero la estrategia la definimos juntos." },
+      { from: "client", text: "Me encantaría algo premium, oscuro, con motion." },
+      { from: "charli", text: "Vamos con eso. Te preparo concepto visual, estructura orientada a conversión y una primera versión interactiva esta semana." },
+    ],
+    marquee: [
+      "Generación visual",
+      "Prompting avanzado",
+      "Agentes de IA",
+      "Integraciones de APIs",
+      "Bots de Telegram",
+      "Workflows",
+      "Frontend",
+      "Backend",
+      "Motion",
+      "No-Low-Code",
+    ],
+  },
+  en: {
+    eyebrow: "About me",
+    title: ["Self-taught creative technologist", "at the intersection of ", "AI, design", " and ", "code"],
+    intro:
+      "More than 2 years using AI tools, constantly keeping up with new models, tools, techniques and industry breakthroughs. Hands-on experience with IDEs and AI-assisted, agentic development environments: ",
+    introTools: "Cursor, Claude Code, Google Antigravity, OpenCode and Codex",
+    introOutro:
+      ". No-Low-Code approach: I work directly with code and build custom solutions — AI speeds up the workflow, but technical judgment and quality review are always human.",
+    noLowCode: "No-Low-Code approach",
+    live: "Real-time collaboration",
+    clientMeta: "Client · now",
+    charliMeta: "CHARLI · typing…",
+    chat: [
+      { from: "client", text: "Hi! I need a landing page for my business, with animations and forms." },
+      { from: "charli", text: "Hi! Perfect. Before designing, tell me about your brand, audience and goals: AI speeds up the process, but we define the strategy together." },
+      { from: "client", text: "I'd love something premium, dark, with motion." },
+      { from: "charli", text: "Let's do it. I'll prepare the visual concept, a conversion-focused structure and a first interactive version this week." },
+    ],
+    marquee: [
+      "Visual generation",
+      "Advanced prompting",
+      "AI agents",
+      "API integrations",
+      "Telegram bots",
+      "Workflows",
+      "Frontend",
+      "Backend",
+      "Motion",
+      "No-Low-Code",
+    ],
+  },
+};
 
 /* Texto de la marquesina curva (CurvedLoop): las mismas palabras
    de siempre, separadas por el punto del componente original. */
-const CURVED_TEXT = `${MARQUEE_ITEMS.join(" • ")} • `;
+const CURVED_TEXT: Record<Lang, string> = {
+  es: `${COPY.es.marquee.join(" • ")} • `,
+  en: `${COPY.en.marquee.join(" • ")} • `,
+};
 
 /* ─── Calibración de la tarjeta elástica ──────────────────────────────
    El lienzo del Lanyard cubre TODA la sección (overlay full-section:
@@ -198,6 +262,8 @@ function useCardCalibration() {
 export function Autodidact() {
   const { sectionRef, zoneRef, calibration, shouldLoadLanyard } = useCardCalibration();
   const [lanyardReady, setLanyardReady] = useState(false);
+  const lang = useLang();
+  const t = COPY[lang];
 
   return (
     <section
@@ -208,7 +274,7 @@ export function Autodidact() {
       <div className="relative z-10 mx-auto max-w-[1320px] px-4 sm:px-6">
         <Reveal>
           <p className="label-caps">
-            <SpecialText inView>Sobre mí</SpecialText>
+            <SpecialText inView>{t.eyebrow}</SpecialText>
           </p>
         </Reveal>
 
@@ -218,27 +284,20 @@ export function Autodidact() {
               as="h2"
               className="display-2"
               lines={[
-                <>Creador tecnológico autodidacta</>,
+                <>{t.title[0]}</>,
                 <>
-                  en la intersección de{" "}
-                  <span className="italic font-normal">IA, diseño</span> y{" "}
-                  <span className="italic font-normal">código</span>.
+                  {t.title[1]}
+                  <span className="italic font-normal">{t.title[2]}</span>
+                  {t.title[3]}
+                  <span className="italic font-normal">{t.title[4]}</span>.
                 </>,
               ]}
             />
             <Reveal delay={0.15} className="mt-6 max-w-xl">
               <p className="text-[15px] leading-relaxed text-ink-soft sm:text-base">
-                Más de 2 años utilizando herramientas de IA con actualización
-                constante sobre nuevos modelos, herramientas, técnicas y avances
-                del sector. Experiencia práctica con IDEs y entornos de
-                programación asistida y agéntica:{" "}
-                <strong className="font-semibold text-ink">
-                  Cursor, Claude Code, Google Antigravity, OpenCode y Codex
-                </strong>
-                . Enfoque No-Low-Code: trabajo directamente con código y
-                construyo soluciones personalizadas — la IA acelera el flujo,
-                pero el criterio técnico y la revisión de resultados siempre son
-                humanos.
+                {t.intro}
+                <strong className="font-semibold text-ink">{t.introTools}</strong>
+                {t.introOutro}
               </p>
             </Reveal>
 
@@ -264,7 +323,7 @@ export function Autodidact() {
                 ))}
                 <span className="flex items-center rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-lime">
                   <SpecialText inView delay={0.4} speed={18}>
-                    Enfoque No-Low-Code
+                    {t.noLowCode}
                   </SpecialText>
                 </span>
               </div>
@@ -305,7 +364,7 @@ export function Autodidact() {
                 <span className="live-dot size-2 rounded-full bg-lime-deep" />
                 <p className="label-caps !text-ink">
                   <SpecialText inView speed={13}>
-                    Colaboración en tiempo real
+                    {t.live}
                   </SpecialText>
                 </p>
               </div>
@@ -315,7 +374,7 @@ export function Autodidact() {
             <div className="grid gap-6 p-6 sm:p-8 lg:grid-cols-[1fr_auto_1fr] lg:items-center">
               {/* client side */}
               <div className="space-y-3">
-                {CHAT.filter((m) => m.from === "client").map((m, i) => (
+                {t.chat.filter((m) => m.from === "client").map((m, i) => (
                   <motion.div
                     key={i}
                     className="ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-paper-dim px-4 py-3 text-[13.5px] leading-relaxed"
@@ -335,7 +394,7 @@ export function Autodidact() {
                   transition={{ delay: 0.4 }}
                 >
                   <SpecialText inView delay={0.4}>
-                    Cliente · ahora
+                    {t.clientMeta}
                   </SpecialText>
                 </motion.span>
               </div>
@@ -347,7 +406,7 @@ export function Autodidact() {
 
               {/* charli side */}
               <div className="space-y-3">
-                {CHAT.filter((m) => m.from === "charli").map((m, i) => (
+                {t.chat.filter((m) => m.from === "charli").map((m, i) => (
                   <motion.div
                     key={i}
                     className="mr-auto max-w-[85%] rounded-2xl rounded-bl-md bg-ink px-4 py-3 text-[13.5px] leading-relaxed text-white"
@@ -375,7 +434,7 @@ export function Autodidact() {
                   />
                   <span className="text-[11px] text-ink-soft/60">
                     <SpecialText inView delay={0.9} speed={16}>
-                      CHARLI · escribiendo…
+                      {t.charliMeta}
                     </SpecialText>
                   </span>
                 </motion.div>
@@ -398,7 +457,7 @@ export function Autodidact() {
       >
         <div className="mx-auto w-full max-w-[1400px]">
           <CurvedLoop
-            marqueeText={CURVED_TEXT}
+            marqueeText={CURVED_TEXT[lang]}
             speed={0.55}
             curveAmount={160}
             className="fill-ink"

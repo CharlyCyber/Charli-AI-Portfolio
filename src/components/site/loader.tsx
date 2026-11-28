@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { loaderStore, useLoaderState } from "./loader-store";
 import { EASE } from "./anim";
+import { useLang } from "@/lib/i18n";
 
 const LOAD_DURATION = 1500; // ms
 
@@ -18,6 +19,7 @@ export function Loader() {
   // re-render when store flips (navbar/hero listen to the same store)
   useLoaderState();
   const [phase, setPhase] = useState<Phase>("loading");
+  const en = useLang() === "en";
   /* refs directos al relleno de la barra y al número: se actualizan
      por DOM (style.width / textContent) sin pasar por React — el
      hilo principal llega saturado durante la carga inicial
@@ -78,7 +80,7 @@ export function Loader() {
         <motion.div
           key="loader"
           className="fixed inset-0 z-[200] bg-paper text-ink noise overflow-hidden"
-          aria-label="Cargando CHARLI AI"
+          aria-label={en ? "Loading CHARLI AI" : "Cargando CHARLI AI"}
           exit={{ y: "-100%" }}
           transition={{ duration: 1, ease: EASE }}
           onAnimationComplete={(definition) => {
@@ -117,7 +119,7 @@ export function Loader() {
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={0}
-              aria-label="Progreso de carga"
+              aria-label={en ? "Loading progress" : "Progreso de carga"}
             >
               <div className="h-[3px] w-full overflow-hidden rounded-full bg-ink/10">
                 <div
