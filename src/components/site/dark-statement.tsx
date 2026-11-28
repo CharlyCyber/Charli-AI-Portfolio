@@ -28,7 +28,10 @@ export function DarkStatement() {
       className="noise relative overflow-hidden bg-[#0a0a0b] py-24 text-white sm:py-36"
     >
       {/* motion graphics bg */}
-      <motion.div style={{ y: videoY }} className="absolute inset-[-14%]">
+      <motion.div
+        style={{ y: videoY }}
+        className="absolute inset-[-14%] will-change-transform"
+      >
         <LazyVideo
           src="/videos/mixkit-44818.mp4"
           poster="/images/mixkit-44818-poster.jpg"
@@ -44,7 +47,7 @@ export function DarkStatement() {
 
       <div className="relative mx-auto max-w-[1320px] px-4 sm:px-6">
         <div className="grid gap-12 lg:grid-cols-[1.4fr_1fr] lg:items-end">
-          <motion.div style={{ y: textY }}>
+          <motion.div style={{ y: textY }} className="will-change-transform">
             <Reveal>
               <p className="label-caps !text-white/50">
                 <SpecialText inView speed={15}>

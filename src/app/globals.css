@@ -567,23 +567,51 @@ html.lenis body {
    izquierdo, 0/0 = inferior derecho, etc. */
 @keyframes blob-card {
   0% {
-    transform: translate(-100%, -100%);
+    transform: translate3d(-100%, -100%, 0);
   }
   25% {
-    transform: translate(0%, -100%);
+    transform: translate3d(0%, -100%, 0);
   }
   50% {
-    transform: translate(0%, 0%);
+    transform: translate3d(0%, 0%, 0);
   }
   75% {
-    transform: translate(-100%, 0%);
+    transform: translate3d(-100%, 0%, 0);
   }
   100% {
-    transform: translate(-100%, -100%);
+    transform: translate3d(-100%, -100%, 0);
   }
 }
 .animate-blob-card {
   animation: blob-card 5s linear infinite;
+  will-change: transform;
+}
+.pricing-offscreen .animate-blob-card {
+  animation-play-state: paused;
+  will-change: auto;
+}
+
+/* ── FlipText (cero re-renders en olas automáticas y hover) ── */
+.flip-word .flip-ch {
+  display: inline-block;
+  white-space: pre;
+  transition: transform 300ms ease-in-out;
+  transition-delay: var(--d-hover, 0ms);
+}
+.flip-word[data-wave="1"] .flip-ch {
+  transition-delay: var(--d-wave, 0ms);
+}
+.flip-word .flip-r1 > .flip-ch {
+  transform: translateY(0);
+}
+.flip-word .flip-r2 > .flip-ch {
+  transform: translateY(120%);
+}
+.flip-word[data-flip="1"] .flip-r1 > .flip-ch {
+  transform: translateY(-120%);
+}
+.flip-word[data-flip="1"] .flip-r2 > .flip-ch {
+  transform: translateY(0);
 }
 
 /* ── Pulse dot ─────────────────────────────────────────────── */
@@ -600,7 +628,11 @@ html.lenis body {
   animation: pulse-dot 2s ease-out infinite;
 }
 
-/* ── Grain / noise ─────────────────────────────────────────── */
+/* ── Grain / noise ───────────────────────────────────────────
+    Azulejo pre-horneado de 96×96 px en lugar de <feTurbulence>
+   estirado a toda la sección (evita rasterizado por CPU de
+   millones de píxeles). En puntero táctil evita además el
+   readback de framebuffer de mix-blend-mode sobre vídeo/WebGL. */
 .noise::after {
   content: "";
   position: absolute;
@@ -608,7 +640,16 @@ html.lenis body {
   pointer-events: none;
   opacity: 0.5;
   mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.34'/%3E%3C/svg%3E");
+  background-image: url("/images/noise.png");
+  background-size: 160px 160px;
+  background-repeat: repeat;
+}
+@media (pointer: coarse) {
+  section.noise::after,
+  footer.noise::after {
+    mix-blend-mode: normal;
+    opacity: 0.26;
+  }
 }
 
 /* ── Progressive blur fade (footer / nav edges) ───────────── */
@@ -743,6 +784,11 @@ html.lenis body {
 @media (prefers-reduced-motion: reduce) {
   .footer-aurora::before,
   .footer-aurora::after { animation: none; }
+}
+.footer-offscreen .footer-aurora::before,
+.footer-offscreen .footer-aurora::after {
+  animation-play-state: paused;
+  will-change: auto;
 }
 
 /* ── Honeycomb loader (pantalla de carga) ──────────────────── */

@@ -10,7 +10,15 @@ const nextConfig: NextConfig = {
      esto, Next 16 dispara el overlay de advertencia por las
      peticiones cross-origin a /_next/*. El comodín cubre cualquier
      chat-id de la pasarela. */
-  allowedDevOrigins: ["*.space-z.ai"],
+  allowedDevOrigins: ["*.space-z.ai", "*.e2b.app"],
+  experimental: {
+    optimizePackageImports: [
+      "@hugeicons/core-free-icons",
+      "@hugeicons/react",
+      "lucide-react",
+      "framer-motion",
+    ],
+  },
 };
 
 export default nextConfig;

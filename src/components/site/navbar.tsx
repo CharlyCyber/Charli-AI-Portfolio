@@ -1,12 +1,7 @@
 "use client";
 
-import {
-  motion,
-  AnimatePresence,
-  useMotionValueEvent,
-  useScroll,
-} from "framer-motion";
-import { useEffect, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import { FlipGroup, flipWords } from "@/components/ui/flip-links";
 import { SpecialText } from "@/components/ui/special-text";
@@ -31,17 +26,53 @@ const NAV_LINKS = [
 
 export function Navbar() {
   const { done } = useLoaderState();
-  const { scrollY } = useScroll();
   const [hidden, setHidden] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  useMotionValueEvent(scrollY, "change", (y) => {
-    const prev = scrollY.getPrevious() ?? 0;
-    setScrolled(y > 40);
-    if (mobileOpen) return;
-    setHidden(y > prev && y > 220);
-  });
+  const mobileOpenRef = useRef(mobileOpen);
+  useEffect(() => {
+    mobileOpenRef.current = mobileOpen;
+  }, [mobileOpen]);
+
+  useEffect(() => {
+    let prevY = window.scrollY;
+    let prevScrolled = prevY > 40;
+    let prevHidden = false;
+    let ticking = false;
+
+    const update = () => {
+      ticking = false;
+      const y = Math.max(0, window.scrollY);
+      const nextScrolled = y > 40;
+      if (nextScrolled !== prevScrolled) {
+        prevScrolled = nextScrolled;
+        setScrolled(nextScrolled);
+      }
+      if (!mobileOpenRef.current) {
+        const dy = y - prevY;
+        if (Math.abs(dy) >= 2) {
+          const nextHidden = dy > 0 && y > 220;
+          if (nextHidden !== prevHidden) {
+            prevHidden = nextHidden;
+            setHidden(nextHidden);
+          }
+        }
+      }
+      prevY = y;
+    };
+
+    const onScroll = () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(update);
+      }
+    };
+
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     if (mobileOpen) document.body.style.overflow = "hidden";
@@ -53,7 +84,7 @@ export function Navbar() {
 
   return (
     <motion.header
-      className="fixed top-0 inset-x-0 z-[120] px-3 sm:px-5 pt-3 sm:pt-4"
+      className="fixed top-0 inset-x-0 z-[120] px-3 sm:px-5 pt-3 sm:pt-4 will-change-transform"
       initial={{ y: -90, opacity: 0 }}
       animate={
         done
@@ -62,7 +93,7 @@ export function Navbar() {
       }
       transition={{ duration: 0.65, ease: EASE_OUT }}
     >
-      <motion.nav
+      <nav
         aria-label="Navegación principal"
         className={`mx-auto flex max-w-[1320px] items-center justify-between gap-2 rounded-full border py-2 pl-4 pr-2 transition-all duration-500 ${
           scrolled
@@ -79,6 +110,7 @@ export function Navbar() {
           <img
             src="/images/logo.jpeg"
             alt="Logotipo de CHARLI AI"
+            decoding="async"
             className="size-8 rounded-full object-cover ring-1 ring-black/10"
           />
           <span className="text-[15px] font-semibold tracking-tight">
@@ -125,7 +157,7 @@ export function Navbar() {
             {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
           </button>
         </div>
-      </motion.nav>
+      </nav>
 
       {/* Mobile sheet */}
       <AnimatePresence>

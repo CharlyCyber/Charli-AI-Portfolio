@@ -31,6 +31,7 @@ import { LazyVideo } from "@/components/ui/lazy-video";
 import HeroText from "@/components/ui/hero-shutter-text";
 
 gsap.registerPlugin(ScrollTrigger);
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 type WorkLink = {
   label: string;
@@ -274,15 +275,25 @@ function StickyWorks({ works }: { works: typeof WORKS }) {
     const onLenisScroll = () => ScrollTrigger.update();
     lenis?.on("scroll", onLenisScroll);
 
-    /* recalcular al redimensionar / al terminar la carga */
-    const onResize = () => ScrollTrigger.refresh();
+    /* recalcular al cambiar el ANCHO real (no con la barra de URL móvil) */
+    let lastWidth = container.clientWidth;
+    let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+    const onResize = () => {
+      const nextWidth = container.clientWidth;
+      if (Math.abs(nextWidth - lastWidth) < 2) return;
+      lastWidth = nextWidth;
+      if (resizeTimer !== undefined) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => ScrollTrigger.refresh(), 150);
+    };
+    const onWindowLoad = () => ScrollTrigger.refresh();
     const resizeObserver = new ResizeObserver(onResize);
     resizeObserver.observe(container);
-    window.addEventListener("load", onResize);
+    window.addEventListener("load", onWindowLoad, { once: true });
 
     return () => {
+      if (resizeTimer !== undefined) clearTimeout(resizeTimer);
       lenis?.off("scroll", onLenisScroll);
-      window.removeEventListener("load", onResize);
+      window.removeEventListener("load", onWindowLoad);
       resizeObserver.disconnect();
       ctx.revert();
     };
@@ -324,6 +335,8 @@ function StickyWorks({ works }: { works: typeof WORKS }) {
                         key={shot}
                         src={shot}
                         alt={work.shotAlts?.[k] ?? ""}
+                        loading="lazy"
+                        decoding="async"
                         draggable={false}
                         className={`absolute w-[43%] max-w-[218px] rounded-xl border border-white/15 object-cover object-top shadow-[0_28px_56px_-18px_rgba(0,0,0,0.75)] ${
                           k === 0
@@ -373,6 +386,8 @@ function StickyWorks({ works }: { works: typeof WORKS }) {
                     <img
                       src={work.mockup.img}
                       alt={work.mockup.alt}
+                      loading="lazy"
+                      decoding="async"
                       draggable={false}
                       className="block w-full select-none"
                     />
@@ -382,6 +397,8 @@ function StickyWorks({ works }: { works: typeof WORKS }) {
                 <img
                   src={work.img}
                   alt={work.alt}
+                  loading="lazy"
+                  decoding="async"
                   draggable={false}
                   className="absolute inset-0 h-full w-full select-none object-cover"
                 />

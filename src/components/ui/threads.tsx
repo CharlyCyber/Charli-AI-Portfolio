@@ -26,6 +26,7 @@
    ──────────────────────────────────────────────────────────────── */
 
 import { useEffect, useRef, type HTMLAttributes } from "react";
+import { isCoarsePointer, refineTierWithGL } from "@/lib/perf";
 
 import "./threads.css";
 
@@ -405,8 +406,14 @@ const Threads = ({
     };
     let raf = 0;
     let last = 0;
-    let visible = true;
+    let visible = false;
     let alive = true;
+    const tier = refineTierWithGL(gl);
+    const coarse = isCoarsePointer();
+    const maxDpr =
+      tier === "low" ? 1 : tier === "mid" ? 1.25 : coarse ? 1.5 : 2;
+    const segDiv = tier === "low" ? 5 : tier === "mid" ? 4 : 3;
+    const segMax = tier === "low" ? 240 : tier === "mid" ? 360 : 640;
 
     const toRgb = (value: string | number[]): number[] => {
       if (Array.isArray(value))
@@ -445,7 +452,7 @@ const Threads = ({
     const resize = () => {
       const width = Math.max(1, container.clientWidth);
       const height = Math.max(1, container.clientHeight);
-      const baseDpr = Math.min(window.devicePixelRatio || 1, 2);
+      const baseDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
       const longest = Math.max(width, height) * baseDpr;
       const dpr =
         longest > MAX_RENDER_DIM
@@ -476,8 +483,8 @@ const Threads = ({
         0
       );
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      buildStrip(clamp(Math.round(width / 3), 96, 640));
-      render();
+      buildStrip(clamp(Math.round(width / segDiv), 64, segMax));
+      if (visible) render();
     };
 
     const render = () => {
@@ -601,6 +608,8 @@ const Threads = ({
     };
 
     const onPointerMove = (event: PointerEvent) => {
+      if (!visible || document.hidden || !settingsRef.current.enableMouseInteraction)
+        return;
       const rect = container.getBoundingClientRect();
       const x = (event.clientX - rect.left) / Math.max(1, rect.width);
       const y = (event.clientY - rect.top) / Math.max(1, rect.height);
@@ -621,6 +630,7 @@ const Threads = ({
     };
 
     const onPointerLeave = () => {
+      if (!state.inside) return;
       state.inside = false;
       state.targetMouse = [0.5, 0.5];
       wake();
@@ -647,7 +657,7 @@ const Threads = ({
     resize();
 
     wakeRef.current = () => {
-      if (!raf) render();
+      if (!raf && visible && !document.hidden) render();
       wake();
     };
 

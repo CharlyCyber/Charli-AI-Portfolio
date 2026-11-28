@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { refineTierWithGL } from '@/lib/perf';
 
 import './squares.css';
 
@@ -41,12 +42,6 @@ export interface SquaresProps {
   /** Corner radius of each square in px. */
   cornerRadius?: number;
   className?: string;
-}
-
-interface SquareItem {
-  mesh: THREE.Mesh<THREE.ShapeGeometry, THREE.MeshBasicMaterial>;
-  currentZ: number;
-  targetZ: number;
 }
 
 const DEFAULTS = {
@@ -107,8 +102,11 @@ export default function Squares({
     let intersectionObserver: IntersectionObserver | null = null;
     let resizeTimer: number | undefined;
     let raf = 0;
-    let visible = true;
+    let visible = false;
     let cleanupScene: (() => void) | null = null;
+    let wakeScene: (() => void) | null = null;
+    let lastW = 0;
+    let lastH = 0;
 
     const reducedMotion =
       typeof window !== 'undefined' &&
@@ -119,6 +117,8 @@ export default function Squares({
       const w = width ?? mount.clientWidth;
       const h = height ?? mount.clientHeight;
       if (!w || !h) return;
+      lastW = w;
+      lastH = h;
 
       /* ------------------------------------------------ scene & camera */
       const scene = new THREE.Scene();
@@ -134,18 +134,27 @@ export default function Squares({
       camera.position.set(baseCamX, baseCamY, baseCamZ);
       camera.lookAt(0, 0, 0);
 
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      } catch {
+        return;
+      }
+      const tier = refineTierWithGL(renderer.getContext());
+      const maxDpr = tier === 'low' ? 1 : tier === 'mid' ? 1.25 : 1.5;
       renderer.setSize(w, h);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
       mount.appendChild(renderer.domElement);
 
-      /* ------------------------------------------------ square geometry */
+      /* ------------------------------------------------ batched/instanced geometry
+         2 draw calls totales (1 InstancedMesh + 1 LineSegments unificado)
+         en lugar de cientos de objetos Mesh + LineSegments individuales. */
       const cellWidth = squareSize ?? w / (columns ?? Math.max(4, Math.round(w / 48)));
       const cellHeight = cellWidth / squareAspectRatio;
       const gridRows = rows ?? Math.ceil(h / cellHeight) + 2;
       const gridColumns = columns ?? Math.ceil(w / cellWidth) + 2;
       const gridWidth = gridColumns * cellWidth + (gridColumns - 1) * gridGap;
       const gridHeight = gridRows * cellHeight + (gridRows - 1) * gridGap;
+      const count = gridRows * gridColumns;
 
       const radius = Math.max(0, Math.min(cornerRadius, cellWidth / 2, cellHeight / 2));
       const shape = new THREE.Shape();
@@ -161,8 +170,62 @@ export default function Squares({
       shape.lineTo(-hw, -hh + radius);
       shape.quadraticCurveTo(-hw, -hh, -hw + radius, -hh);
 
-      const squareGeometry = new THREE.ShapeGeometry(shape, 6);
-      const edgeGeometry = new THREE.EdgesGeometry(squareGeometry, 15);
+      const squareGeometry = new THREE.ShapeGeometry(shape, tier === 'low' ? 4 : 6);
+      const edgeTemplate = new THREE.EdgesGeometry(squareGeometry, 15);
+      const templatePos = edgeTemplate.attributes.position.array as Float32Array;
+      const vertsPerCell = edgeTemplate.attributes.position.count;
+
+      const baseColor = new THREE.Color(color);
+      const hotColor = new THREE.Color(hoverColor);
+      const tmpColor = new THREE.Color();
+      const dummyMatrix = new THREE.Matrix4();
+
+      const faceMaterial = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        side: THREE.DoubleSide
+      });
+      const instancedMesh = new THREE.InstancedMesh(squareGeometry, faceMaterial, count);
+      instancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      instancedMesh.frustumCulled = false;
+
+      const cellX = new Float32Array(count);
+      const cellY = new Float32Array(count);
+      const currentZ = new Float32Array(count);
+
+      const batchedEdgeArray = new Float32Array(count * vertsPerCell * 3);
+      let idx = 0;
+      for (let row = 0; row < gridRows; row++) {
+        for (let col = 0; col < gridColumns; col++) {
+          const cx = -gridWidth / 2 + cellWidth / 2 + col * (cellWidth + gridGap);
+          const cy = gridHeight / 2 - cellHeight / 2 - row * (cellHeight + gridGap);
+          cellX[idx] = cx;
+          cellY[idx] = cy;
+          dummyMatrix.makeTranslation(cx, cy, 0);
+          instancedMesh.setMatrixAt(idx, dummyMatrix);
+          instancedMesh.setColorAt(idx, baseColor);
+
+          const baseOut = idx * vertsPerCell * 3;
+          for (let v = 0; v < vertsPerCell; v++) {
+            const v3 = v * 3;
+            batchedEdgeArray[baseOut + v3] = templatePos[v3] + cx;
+            batchedEdgeArray[baseOut + v3 + 1] = templatePos[v3 + 1] + cy;
+            batchedEdgeArray[baseOut + v3 + 2] = templatePos[v3 + 2];
+          }
+          idx++;
+        }
+      }
+      instancedMesh.instanceMatrix.needsUpdate = true;
+      if (instancedMesh.instanceColor) {
+        instancedMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+        instancedMesh.instanceColor.needsUpdate = true;
+      }
+      scene.add(instancedMesh);
+
+      const batchedEdgeGeometry = new THREE.BufferGeometry();
+      const batchedEdgeAttr = new THREE.BufferAttribute(batchedEdgeArray, 3);
+      batchedEdgeAttr.setUsage(THREE.DynamicDrawUsage);
+      batchedEdgeGeometry.setAttribute('position', batchedEdgeAttr);
+
       const { color: outlineRGB, opacity: outlineOpacity } = parseOutline(outlineColor);
       const edgeMaterial = new THREE.LineBasicMaterial({
         color: outlineRGB,
@@ -170,28 +233,11 @@ export default function Squares({
         opacity: outlineOpacity,
         depthWrite: false
       });
+      const batchedEdges = new THREE.LineSegments(batchedEdgeGeometry, edgeMaterial);
+      batchedEdges.frustumCulled = false;
+      scene.add(batchedEdges);
 
-      const baseColor = new THREE.Color(color);
-      const hotColor = new THREE.Color(hoverColor);
-      const squares: SquareItem[] = [];
-
-      for (let row = 0; row < gridRows; row++) {
-        for (let col = 0; col < gridColumns; col++) {
-          const material = new THREE.MeshBasicMaterial({
-            color: baseColor.clone(),
-            side: THREE.DoubleSide
-          });
-          const mesh = new THREE.Mesh(squareGeometry, material);
-          mesh.add(new THREE.LineSegments(edgeGeometry, edgeMaterial));
-          mesh.position.set(
-            -gridWidth / 2 + cellWidth / 2 + col * (cellWidth + gridGap),
-            gridHeight / 2 - cellHeight / 2 - row * (cellHeight + gridGap),
-            0
-          );
-          scene.add(mesh);
-          squares.push({ mesh, currentZ: 0, targetZ: 0 });
-        }
-      }
+      edgeTemplate.dispose();
 
       /* ------------------------------------------------ pointer */
       const raycaster = new THREE.Raycaster();
@@ -204,6 +250,7 @@ export default function Squares({
       let hasPointer = false;
 
       const onPointerMove = (event: PointerEvent) => {
+        if (!visible || document.hidden) return;
         const rect = mount.getBoundingClientRect();
         if (rect.width === 0 || rect.height === 0) return;
         const inside =
@@ -234,12 +281,13 @@ export default function Squares({
 
       /* ------------------------------------------------ animation loop */
       const influence = Math.max(cellWidth, cellHeight) * 2.6;
+      const influenceSq = influence * influence;
+      const matrixArray = instancedMesh.instanceMatrix.array as Float32Array;
       let previous = performance.now();
 
       const tick = (now: number) => {
-        if (disposed) return;
-        raf = requestAnimationFrame(tick);
-        if (!visible) return;
+        raf = 0;
+        if (disposed || !visible || document.hidden) return;
 
         const dt = Math.min(now - previous, 50) / (1000 / 60); // in 60fps frames
         previous = now;
@@ -257,23 +305,43 @@ export default function Squares({
         }
 
         const step = Math.min(1, ease * dt * speed * 2.4);
+        let zDirty = false;
+        let colorDirty = false;
 
-        for (let i = 0; i < squares.length; i++) {
-          const square = squares[i];
+        for (let i = 0; i < count; i++) {
           let proximity = 0;
-          const dx = square.mesh.position.x - pointer.x;
-          const dy = square.mesh.position.y - pointer.y;
+          const dx = cellX[i] - pointer.x;
+          const dy = cellY[i] - pointer.y;
           const distanceSq = dx * dx + dy * dy;
-          if (distanceSq < influence * influence) {
+          if (distanceSq < influenceSq) {
             proximity = 1 - Math.sqrt(distanceSq) / influence;
             proximity = proximity * proximity * (3 - 2 * proximity); // smoothstep
           }
-          square.targetZ = reducedMotion ? 0 : depth * proximity;
-          square.currentZ += (square.targetZ - square.currentZ) * step;
-          square.mesh.position.z = square.currentZ;
-          if (faceHover) {
-            square.mesh.material.color.copy(baseColor).lerp(hotColor, proximity * 0.9);
+          const targetZ = reducedMotion ? 0 : depth * proximity;
+          const prevZ = currentZ[i];
+          const nextZ = prevZ + (targetZ - prevZ) * step;
+          if (Math.abs(nextZ - prevZ) > 0.005) {
+            currentZ[i] = nextZ;
+            matrixArray[i * 16 + 14] = nextZ;
+            const baseOut = i * vertsPerCell * 3 + 2;
+            for (let v = 0; v < vertsPerCell; v++) {
+              batchedEdgeArray[baseOut + v * 3] = nextZ;
+            }
+            zDirty = true;
           }
+          if (faceHover) {
+            tmpColor.copy(baseColor).lerp(hotColor, proximity * 0.9);
+            instancedMesh.setColorAt(i, tmpColor);
+            colorDirty = true;
+          }
+        }
+
+        if (zDirty) {
+          instancedMesh.instanceMatrix.needsUpdate = true;
+          batchedEdgeAttr.needsUpdate = true;
+        }
+        if (colorDirty && instancedMesh.instanceColor) {
+          instancedMesh.instanceColor.needsUpdate = true;
         }
 
         // gentle parallax — the camera leans with the pointer
@@ -283,21 +351,29 @@ export default function Squares({
         camera.lookAt(0, 0, 0);
 
         renderer?.render(scene, camera);
+        raf = requestAnimationFrame(tick);
       };
 
-      if (reducedMotion) {
-        renderer.render(scene, camera);
-      } else {
+      const startLoop = () => {
+        if (disposed || reducedMotion || raf || !visible || document.hidden) return;
+        previous = performance.now();
         raf = requestAnimationFrame(tick);
-      }
+      };
+
+      renderer.render(scene, camera);
+      startLoop();
+      wakeScene = startLoop;
 
       cleanupScene = () => {
         cancelAnimationFrame(raf);
+        raf = 0;
+        wakeScene = null;
         window.removeEventListener('pointermove', onPointerMove);
-        squares.forEach(square => square.mesh.material.dispose());
+        faceMaterial.dispose();
         edgeMaterial.dispose();
-        edgeGeometry.dispose();
+        batchedEdgeGeometry.dispose();
         squareGeometry.dispose();
+        instancedMesh.dispose();
         renderer?.dispose();
         if (renderer?.domElement.parentNode === mount) {
           mount.removeChild(renderer.domElement);
@@ -306,11 +382,33 @@ export default function Squares({
       };
     };
 
+    /* ------------------------------------------------ observers */
+    intersectionObserver = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible && !document.hidden) wakeScene?.();
+      else if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    });
+    intersectionObserver.observe(mount);
+
+    const onVisibility = () => {
+      if (visible && !document.hidden) wakeScene?.();
+      else if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
     build();
 
-    /* ------------------------------------------------ observers */
     resizeObserver = new ResizeObserver(() => {
       if (disposed) return;
+      const nextW = width ?? mount.clientWidth;
+      const nextH = height ?? mount.clientHeight;
+      if (Math.abs(nextW - lastW) < 2 && Math.abs(nextH - lastH) < 2) return;
       window.clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(() => {
         if (disposed || !cleanupScene) return;
@@ -321,20 +419,15 @@ export default function Squares({
     });
     resizeObserver.observe(mount);
 
-    intersectionObserver = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-    });
-    intersectionObserver.observe(mount);
-
     return () => {
       disposed = true;
       cancelAnimationFrame(raf);
       window.clearTimeout(resizeTimer);
+      document.removeEventListener('visibilitychange', onVisibility);
       cleanupScene?.();
       resizeObserver?.disconnect();
       intersectionObserver?.disconnect();
     };
-    // Rebuild when structural props change; colors/depth are read once per build
   }, [
     squareAspectRatio,
     gridGap,
@@ -356,4 +449,4 @@ export default function Squares({
   ]);
 
   return <div ref={mountRef} className={`squares ${className ?? ''}`.trim()} aria-hidden="true" />;
-};
+}

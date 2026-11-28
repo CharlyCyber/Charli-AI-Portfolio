@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState } from "react";
 import { useInView } from "framer-motion";
 import {
   ArrowUpRight,
@@ -14,7 +15,11 @@ import {
 import { FlipGroup, flipWords } from "@/components/ui/flip-links";
 import { Magnetic, Reveal } from "./anim";
 import { SpecialText } from "@/components/ui/special-text";
-import Squares from "@/components/ui/squares";
+import { observeIntersection } from "@/lib/perf";
+
+const Squares = dynamic(() => import("@/components/ui/squares"), {
+  ssr: false,
+});
 
 const SERVICES = [
   "AI Creative Systems",
@@ -57,7 +62,20 @@ function FooterSquares() {
 }
 
 export function Footer() {
+  const footerRef = useRef<HTMLElement>(null);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    const el = footerRef.current;
+    if (!el) return;
+    return observeIntersection(
+      el,
+      (isIntersecting) => {
+        el.classList.toggle("footer-offscreen", !isIntersecting);
+      },
+      { rootMargin: "200px 0px", threshold: 0 }
+    );
+  }, []);
 
   const copyEmail = async () => {
     try {
@@ -70,7 +88,10 @@ export function Footer() {
   };
 
   return (
-    <footer className="noise relative mt-auto overflow-hidden bg-[#0a0a0b] text-white">
+    <footer
+      ref={footerRef}
+      className="footer-offscreen noise relative mt-auto overflow-hidden bg-[#0a0a0b] text-white"
+    >
       {/* gradiente oscuro animado — le da vida al fondo negro */}
       <div className="footer-aurora" aria-hidden="true" />
 

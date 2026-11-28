@@ -16,6 +16,7 @@ import { ArrowRight, Smartphone } from "lucide-react";
 import { FlipGroup, FlipText, flipWords } from "@/components/ui/flip-links";
 import { LoopingWords } from "@/components/ui/looping-words-with-gsap";
 import { SpecialText } from "@/components/ui/special-text";
+import { isCoarsePointer, refineTierWithGL } from "@/lib/perf";
 import { useLoaderState } from "./loader-store";
 
 /* ══ Configuración ══════════════════════════════════════════════ */
@@ -396,6 +397,8 @@ class LiquidEngine {
   private gridBase = 760;
   private maxDpr = 1.75;
   private pixelBudget = 6.5e6;
+  private ambientHalfRate = false;
+  private ambientTickParity = false;
 
   private rect: Rect = { x: 0, y: 0, w: 1, h: 1 };
   private cssW = 1; private cssH = 1;
@@ -442,23 +445,36 @@ class LiquidEngine {
     });
     if (!gl) throw new Error("WebGL2 unavailable");
     this.gl = gl;
-    const cores = navigator.hardwareConcurrency || 8;
-    const memory = (navigator as Navigator & { deviceMemory?: number })
-      .deviceMemory;
-    const coarse = window.matchMedia("(pointer: coarse)").matches;
-    if (cores <= 4 || (memory !== undefined && memory <= 3)) {
-      /* gama baja real */
-      this.gridBase = 520;
+    const tier = refineTierWithGL(gl);
+    const coarse = isCoarsePointer();
+    if (tier === "low") {
+      /* móviles de gama baja / entrada: densidad adaptada al tamaño
+         real del rect móvil (~585 px → ~1,3 px CSS por partícula,
+         aún más denso que escritorio) sin ahogar fillrate ni VRAM */
+      this.gridBase = 440;
+      this.maxDpr = 1.25;
+      this.pixelBudget = 1.8e6;
+      this.flowW = 160;
+      this.ambientHalfRate = true;
+    } else if (tier === "mid") {
+      /* móviles de gama media: nitidez retina sin sobredibujo masivo */
+      this.gridBase = 540;
       this.maxDpr = 1.5;
-      this.pixelBudget = 4.2e6;
-    } else if (!coarse && cores >= 6) {
-      /* escritorio capaz: máxima definición */
+      this.pixelBudget = 3.2e6;
+      this.flowW = 192;
+    } else if (coarse) {
+      /* móviles/tabletas de gama alta */
+      this.gridBase = 680;
+      this.maxDpr = 1.75;
+      this.pixelBudget = 5.5e6;
+      this.flowW = 224;
+    } else {
+      /* escritorio capaz: máxima definición intacta */
       this.gridBase = 980;
       this.maxDpr = 2;
       this.pixelBudget = 9.0e6;
+      this.flowW = FLOW_W;
     }
-    /* resto (móviles/tabletas capaces y equipos intermedios):
-       los valores «medio» por defecto de los campos */
     this.initGL();
     canvas.addEventListener("webglcontextlost", (e) => {
       e.preventDefault(); this.lost = true; this.stop(); this.onFail();
@@ -743,6 +759,10 @@ class LiquidEngine {
       if (ambientOn) {
         this.raf = requestAnimationFrame(this.frame);
         this.time += dt * 2 * o.speed / 60;
+        if (this.ambientHalfRate) {
+          this.ambientTickParity = !this.ambientTickParity;
+          if (this.ambientTickParity && this.firstFrameSent) return;
+        }
         this.draw(); this.firstPaint();
         return;
       }
@@ -844,30 +864,37 @@ class LiquidEngine {
     gl.bindVertexArray(this.vao);
     gl.disable(gl.BLEND);
 
-    /* pasada 1 · imagen de la escultura */
-    const pi = this.pImg;
-    gl.useProgram(pi.program);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.imgTex);
-    gl.uniform1i(pi.u.uImg!, 0);
-    gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D, this.flowTex[this.flowIdx]);
-    gl.uniform1i(pi.u.uFlow!, 1);
-    gl.uniform2f(pi.u.uRes!, this.cssW, this.cssH);
-    gl.uniform1f(pi.u.uDpr!, dpr);
-    gl.uniform4f(pi.u.uRect!, r.x, r.y, r.w, r.h);
-    gl.uniform3f(pi.u.uBg!, bgR, bgG, bgB);
-    gl.uniform3f(pi.u.uImgBg!, ibR, ibG, ibB);
-    gl.uniform2f(pi.u.uMouse!, mx, my);
-    gl.uniform1f(pi.u.uPresence!, presence);
-    gl.uniform1f(pi.u.uRadius!, this.radiusPx());
-    gl.uniform1f(pi.u.uStrength!, this.strengthVal());
-    gl.uniform1f(pi.u.uTime!, this.time);
-    gl.uniform1f(pi.u.uAmbient!, ambient);
-    gl.uniform1f(pi.u.uIntroVis!, introVis);
-    gl.uniform1f(pi.u.uRest!, rest);
-    gl.uniform1f(pi.u.uAlphaMode!, this.alphaMode ? 1 : 0);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    /* pasada 1 · imagen de la escultura (solo necesaria si restStyle === "image";
+       con restStyle === "particles" show = (1 - max(E, 1)) = 0 en todo el lienzo,
+       así que un fast-clear de hardware produce el mismo vec4(0) sin sombreado). */
+    if (rest >= 1) {
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    } else {
+      const pi = this.pImg;
+      gl.useProgram(pi.program);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.imgTex);
+      gl.uniform1i(pi.u.uImg!, 0);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.flowTex[this.flowIdx]);
+      gl.uniform1i(pi.u.uFlow!, 1);
+      gl.uniform2f(pi.u.uRes!, this.cssW, this.cssH);
+      gl.uniform1f(pi.u.uDpr!, dpr);
+      gl.uniform4f(pi.u.uRect!, r.x, r.y, r.w, r.h);
+      gl.uniform3f(pi.u.uBg!, bgR, bgG, bgB);
+      gl.uniform3f(pi.u.uImgBg!, ibR, ibG, ibB);
+      gl.uniform2f(pi.u.uMouse!, mx, my);
+      gl.uniform1f(pi.u.uPresence!, presence);
+      gl.uniform1f(pi.u.uRadius!, this.radiusPx());
+      gl.uniform1f(pi.u.uStrength!, this.strengthVal());
+      gl.uniform1f(pi.u.uTime!, this.time);
+      gl.uniform1f(pi.u.uAmbient!, ambient);
+      gl.uniform1f(pi.u.uIntroVis!, introVis);
+      gl.uniform1f(pi.u.uRest!, rest);
+      gl.uniform1f(pi.u.uAlphaMode!, this.alphaMode ? 1 : 0);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
 
     if (!this.n || (!this.stateDirty && rest === 0 && introVis >= 1)) return;
 
@@ -1002,6 +1029,9 @@ export function LiquidHero() {
   const engineRef = useRef<LiquidEngine | null>(null);
   const tiltBase = useRef<{ gamma: number; beta: number } | null>(null);
   const tiltOnRef = useRef(false);
+  const heroVisibleRef = useRef(true);
+  const heroSizeRef = useRef<{ width: number; height: number }>({ width: 1, height: 1 });
+  const touchedRef = useRef(false);
 
   const [glOn, setGlOn] = useState(false);
   const [touched, setTouched] = useState(false);
@@ -1018,17 +1048,20 @@ export function LiquidHero() {
 
   /* ── tilt: inclinar el móvil mueve el punto de interacción ── */
   const onDeviceOrientation = useCallback((e: DeviceOrientationEvent) => {
+    if (!heroVisibleRef.current || document.hidden) return;
     if (e.gamma == null && e.beta == null) return;
     if (!tiltBase.current) tiltBase.current = { gamma: e.gamma ?? 0, beta: e.beta ?? 0 };
-    const root = rootRef.current;
-    if (!root) return;
-    const rect = root.getBoundingClientRect();
+    const { width, height } = heroSizeRef.current;
+    if (width <= 1 || height <= 1) return;
     const x = clamp(((e.gamma ?? 0) - tiltBase.current.gamma) / 30, -1, 1);
     const y = clamp(((e.beta ?? 0) - tiltBase.current.beta) / 30, -1, 1);
-    const px = rect.width * (0.5 + x * 0.42);
-    const py = rect.height * (0.5 - y * 0.42);
+    const px = width * (0.5 + x * 0.42);
+    const py = height * (0.5 - y * 0.42);
     engineRef.current?.pointer("move", px, py, true);
-    setTouched(true);
+    if (!touchedRef.current) {
+      touchedRef.current = true;
+      setTouched(true);
+    }
   }, []);
 
   const enableTilt = useCallback(async () => {
@@ -1105,6 +1138,7 @@ export function LiquidHero() {
     const layout = () => {
       loadImage(pickSrc());
       const r = root.getBoundingClientRect();
+      heroSizeRef.current = { width: r.width, height: r.height };
       const stage = root.querySelector<HTMLElement>(".sh-stage");
       const im = imgRef.current;
       const aspect = im && im.naturalWidth ? im.naturalWidth / im.naturalHeight : 2.5;
@@ -1142,10 +1176,14 @@ export function LiquidHero() {
     if (backdropRef.current) ro.observe(backdropRef.current);
 
     const io = new IntersectionObserver((entries) => {
-      for (const en of entries) engineRef.current?.setVisible(en.isIntersecting && !document.hidden);
+      for (const en of entries) {
+        heroVisibleRef.current = en.isIntersecting;
+        engineRef.current?.setVisible(en.isIntersecting && !document.hidden);
+      }
     });
     io.observe(root);
-    const onVis = () => engineRef.current?.setVisible(!document.hidden);
+    const onVis = () =>
+      engineRef.current?.setVisible(heroVisibleRef.current && !document.hidden);
     document.addEventListener("visibilitychange", onVis);
 
     const onMq = () => engineRef.current?.setOptions({ reducedMotion: rmQuery.matches });
@@ -1156,7 +1194,12 @@ export function LiquidHero() {
       const b = root.getBoundingClientRect();
       return [e.clientX - b.left, e.clientY - b.top];
     };
-    const mark = () => setTouched(true);
+    const mark = () => {
+      if (!touchedRef.current) {
+        touchedRef.current = true;
+        setTouched(true);
+      }
+    };
     const onMove = (e: PointerEvent) => {
       const [x, y] = pos(e);
       const isTouch = e.pointerType === "touch";

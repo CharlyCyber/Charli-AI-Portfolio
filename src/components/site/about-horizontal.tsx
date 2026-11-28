@@ -19,14 +19,62 @@
    Todo en español.
    ──────────────────────────────────────────────────────────────── */
 
-import type { ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import HorizontalScroll, {
   type HorizontalScrollSlide,
 } from "@/components/ui/horizontal-scroll";
-import Threads from "@/components/ui/threads";
 import { HandWrittenTitle } from "@/components/ui/hand-writing-text";
 import { flipWords } from "@/components/ui/flip-links";
 import { SpecialText } from "@/components/ui/special-text";
+import { observeIntersection } from "@/lib/perf";
+
+const Threads = dynamic(() => import("@/components/ui/threads"), {
+  ssr: false,
+});
+
+function AboutThreadsBackground() {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const el = hostRef.current;
+    if (!el || ready) return;
+    return observeIntersection(
+      el,
+      (isIntersecting) => {
+        if (isIntersecting) setReady(true);
+      },
+      { rootMargin: "900px 0px", threshold: 0 }
+    );
+  }, [ready]);
+
+  return (
+    <div ref={hostRef} className="h-full bg-[#0f1011]">
+      {ready ? (
+        <Threads
+          color="#ffffff"
+          lineCount={90}
+          thickness={0.6}
+          softness={1.3}
+          amplitude={1.7}
+          distance={0.4}
+          waves={1.05}
+          speed={0.6}
+          split={0.04}
+          fray={0.5}
+          angle={25}
+          taper={0.85}
+          brightness={1.4}
+          parting={0}
+          enableMouseInteraction={true}
+          fade={0}
+          opacity={1}
+        />
+      ) : null}
+    </div>
+  );
+}
 
 /* ── Bloque de información superpuesto (arriba-izquierda) ──────
    Estilo oscuro sobre el fondo Threads: papel con alfas bajos y
@@ -170,29 +218,7 @@ export function AboutHorizontal() {
          Sustituye al Threads propio anterior de rayas verticales
          soleadas. h-full en el wrapper para que el canvas llene el
          wrapper h-screen del HorizontalScroll. */
-      background={
-        <div className="h-full bg-[#0f1011]">
-          <Threads
-            color="#ffffff"
-            lineCount={90}
-            thickness={0.6}
-            softness={1.3}
-            amplitude={1.7}
-            distance={0.4}
-            waves={1.05}
-            speed={0.6}
-            split={0.04}
-            fray={0.5}
-            angle={25}
-            taper={0.85}
-            brightness={1.4}
-            parting={0}
-            enableMouseInteraction={true}
-            fade={0}
-            opacity={1}
-          />
-        </div>
-      }
+      background={<AboutThreadsBackground />}
       wordClassName="text-paper"
       headerClassName="relative grid h-[70vh] w-full grid-cols-1 place-content-center overflow-hidden bg-paper px-6 text-center text-ink"
       header={

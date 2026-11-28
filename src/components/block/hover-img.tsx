@@ -14,9 +14,13 @@
    forma continua en función de su distancia a la acción — invisible
    junto al botón, completa a ≥190px. Las filas abiertas (is-open)
    no muestran miniatura: se leen sus detalles.
+   Optimización móvil: en viewports ≤768px o sin puntero hover, la
+   pila de imágenes oculta no se monta ni descarga (ahorro de ~328 KB
+   y listeners GSAP). En escritorio se cachea el rect del botón al
+   entrar en la fila para evitar getBoundingClientRect() por frame.
    ──────────────────────────────────────────────────────────────── */
 
-import React, { useRef, useEffect } from "react";
+import React, { useRef, useEffect, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import gsap from "gsap";
 import "./hover-img.css";
@@ -57,21 +61,34 @@ export function HoverImg({
 }: HoverImgProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const thumbnailRef = useRef<HTMLDivElement>(null);
+  const [canHoverPreview, setCanHoverPreview] = useState(false);
 
   useEffect(() => {
+    const mq = window.matchMedia("(min-width: 769px) and (hover: hover)");
+    const sync = () => setCanHoverPreview(mq.matches);
+    const raf = requestAnimationFrame(sync);
+    mq.addEventListener?.("change", sync);
+    return () => {
+      cancelAnimationFrame(raf);
+      mq.removeEventListener?.("change", sync);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!canHoverPreview) return;
     const projectThumbnail = thumbnailRef.current;
     const projectsContainer = containerRef.current?.querySelector(
-      ".hover-img-projects",
+      ".hover-img-projects"
     ) as HTMLElement | null;
     if (!projectThumbnail || !projectsContainer) return;
 
     const projectElements = gsap.utils.toArray(
       ".hover-img-project",
-      projectsContainer,
+      projectsContainer
     ) as HTMLElement[];
     const thumbnails = gsap.utils.toArray(
       ".hover-img-thumbnail",
-      projectThumbnail,
+      projectThumbnail
     ) as HTMLElement[];
 
     gsap.set(projectThumbnail, { scale: 0, xPercent: -50, yPercent: -50 });
@@ -88,18 +105,34 @@ export function HoverImg({
     let lastX = 0;
     let lastY = 0;
     let activeRow: HTMLElement | null = null;
+    let actionCenter: { x: number; y: number } | null = null;
+
+    const refreshActionCenter = () => {
+      if (!activeRow) {
+        actionCenter = null;
+        return;
+      }
+      const action = activeRow.querySelector<HTMLElement>(".hover-img-action");
+      if (!action) {
+        actionCenter = null;
+        return;
+      }
+      const r = action.getBoundingClientRect();
+      actionCenter = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    };
 
     /* Escala objetivo (0–1) de la miniatura: 0 sin fila activa o con
        la fila abierta; según proximidad del cursor a la acción. */
     const proximityScale = (): number => {
       if (!activeRow || activeRow.classList.contains("is-open")) return 0;
-      const action = activeRow.querySelector<HTMLElement>(".hover-img-action");
-      if (!action) return 1;
-      const r = action.getBoundingClientRect();
-      const dx = lastX - (r.left + r.width / 2);
-      const dy = lastY - (r.top + r.height / 2);
+      if (!actionCenter) return 1;
+      const dx = lastX - actionCenter.x;
+      const dy = lastY - actionCenter.y;
       const dist = Math.hypot(dx, dy);
-      return Math.min(1, Math.max(0, (dist - ACTION_NEAR) / (ACTION_FAR - ACTION_NEAR)));
+      return Math.min(
+        1,
+        Math.max(0, (dist - ACTION_NEAR) / (ACTION_FAR - ACTION_NEAR))
+      );
     };
 
     const showThumbnail = () => {
@@ -122,11 +155,11 @@ export function HoverImg({
         const inset = 16;
         x = Math.max(
           halfWidth + inset,
-          Math.min(rect.width - halfWidth - inset, e.clientX - rect.left),
+          Math.min(rect.width - halfWidth - inset, e.clientX - rect.left)
         );
         y = Math.max(
           halfHeight + inset,
-          Math.min(rect.height - halfHeight - inset, e.clientY - rect.top),
+          Math.min(rect.height - halfHeight - inset, e.clientY - rect.top)
         );
       }
 
@@ -138,12 +171,17 @@ export function HoverImg({
 
     const handleMouseLeave = () => {
       activeRow = null;
+      actionCenter = null;
       gsap.to(projectThumbnail, {
         scale: 0,
         duration: 0.3,
         ease: "power2.out",
         overwrite: "auto",
       });
+    };
+
+    const onScroll = () => {
+      if (activeRow) refreshActionCenter();
     };
 
     const cleanups: Array<() => void> = [];
@@ -153,6 +191,7 @@ export function HoverImg({
         activeRow = project;
         lastX = e.clientX;
         lastY = e.clientY;
+        refreshActionCenter();
         /* pila: la imagen de esta fila pasa a primer plano */
         gsap.to(thumbnails, {
           yPercent: -100 * index,
@@ -165,21 +204,21 @@ export function HoverImg({
       };
       project.addEventListener("mouseenter", handleMouseEnter);
       cleanups.push(() =>
-        project.removeEventListener("mouseenter", handleMouseEnter),
+        project.removeEventListener("mouseenter", handleMouseEnter)
       );
     });
 
     projectsContainer.addEventListener("mousemove", handleMouseMove);
     projectsContainer.addEventListener("mouseleave", handleMouseLeave);
+    window.addEventListener("scroll", onScroll, { passive: true });
     cleanups.push(() => {
       projectsContainer.removeEventListener("mousemove", handleMouseMove);
       projectsContainer.removeEventListener("mouseleave", handleMouseLeave);
+      window.removeEventListener("scroll", onScroll);
     });
 
     return () => cleanups.forEach((fn) => fn());
-    /* las filas y sus nodos DOM son estables (lista de servicios);
-       el estado abierto se lee del DOM en cada evento */
-  }, [isContained]);
+  }, [canHoverPreview, isContained]);
 
   return (
     <div
@@ -208,21 +247,28 @@ export function HoverImg({
         ))}
       </div>
 
-      <div
-        className="hover-img-thumbnail-wrapper"
-        ref={thumbnailRef}
-        style={
-          isContained
-            ? ({ position: "absolute" } as CSSProperties)
-            : undefined
-        }
-      >
-        {items.map((item, index) => (
-          <div className="hover-img-thumbnail" key={index}>
-            <img src={item.imageSrc} alt={item.imageAlt ?? item.title} />
-          </div>
-        ))}
-      </div>
+      {canHoverPreview ? (
+        <div
+          className="hover-img-thumbnail-wrapper"
+          ref={thumbnailRef}
+          style={
+            isContained
+              ? ({ position: "absolute" } as CSSProperties)
+              : undefined
+          }
+        >
+          {items.map((item, index) => (
+            <div className="hover-img-thumbnail" key={index}>
+              <img
+                src={item.imageSrc}
+                alt={item.imageAlt ?? item.title}
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

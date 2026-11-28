@@ -6,6 +6,11 @@ import {
   useState,
   type VideoHTMLAttributes,
 } from "react";
+import {
+  getDeviceTier,
+  isCoarsePointer,
+  observeIntersection,
+} from "@/lib/perf";
 
 type LazyVideoProps = Omit<VideoHTMLAttributes<HTMLVideoElement>, "src"> & {
   src: string;
@@ -21,32 +26,20 @@ type NetworkInformationLike = {
 };
 
 /**
- * Vídeo decorativo con carga anticipada (v1.45).
- *
- * Diagnóstico del comportamiento anterior («los vídeos aparecen
- * minutos después de abrir el sitio»): los MP4 originales
- * sumaban 13,6 MB y llevaban el átomo `moov` AL FINAL del archivo
- * — sin faststart el navegador no puede reproducir hasta tener
- * (casi) todo el archivo — y encima este componente solo empezaba
- * a descargar a 700 px de la pantalla, con `preload="metadata"`.
- * Corrección en tres frentes:
- *   1. Los archivos están re-codificados (4,0 MB en total) con
- *      `+faststart`: se reproducen mientras descargan.
- *   2. La descarga empieza MUCHO antes: a 2.000 px de entrar en
- *      pantalla, o en segundo plano cuando el navegador queda en
- *      reposo tras la carga inicial (`requestIdleCallback`) —
- *      al hacer scroll el vídeo ya está listo. Con ahorro de
- *      datos o red 2G declarados, solo vale la proximidad.
- *   3. El `poster` es un fotograma real del propio vídeo: la
- *      superficie se ve correcta desde el primer instante, sin
- *      parpadeo a negro ni imágenes ajenas de relleno.
- * Además: `preload="auto"` al cargar y pausa automática fuera de
- * pantalla (los datos quedan, la CPU no decodea en vano).
+ * Vídeo decorativo con carga adaptativa por proximidad / reposo:
+ * · Los MP4 están codificados con `+faststart` y acompañados de un
+ *   `poster` extraído del propio vídeo para reproducción progresiva.
+ * · En escritorio de gama alta se permite precarga en reposo
+ *   (`requestIdleCallback`), mientras que en móviles / gama baja-media
+ *   evitamos descargar y decodificar los 3 vídeos a la vez sobre el
+ *   Hero WebGL: cada vídeo inicia su streaming al acercarse (~900–1300 px
+ *   antes de entrar en pantalla) y se pausa de inmediato al salir o
+ *   al ocultar la pestaña.
  */
 export function LazyVideo({
   src,
   poster,
-  rootMargin = "2000px 0px",
+  rootMargin,
   autoPlay,
   muted,
   preload,
@@ -56,40 +49,43 @@ export function LazyVideo({
   const [shouldLoad, setShouldLoad] = useState(false);
   const [onScreen, setOnScreen] = useState(false);
 
-  /* Disparo de carga: proximidad amplia al viewport… */
+  /* Disparo de carga por proximidad adaptada a la gama del dispositivo */
   useEffect(() => {
     const element = ref.current;
-    if (!element) return;
+    if (!element || shouldLoad) return;
 
-    if (!("IntersectionObserver" in window)) {
-      const frame = requestAnimationFrame(() => setShouldLoad(true));
-      return () => cancelAnimationFrame(frame);
-    }
+    const tier = getDeviceTier();
+    const coarse = isCoarsePointer();
+    const effectiveMargin =
+      rootMargin ??
+      (tier === "low"
+        ? "850px 0px"
+        : tier === "mid" || coarse
+          ? "1250px 0px"
+          : "2000px 0px");
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        setShouldLoad(true);
-        observer.disconnect();
+    return observeIntersection(
+      element,
+      (isIntersecting) => {
+        if (isIntersecting) setShouldLoad(true);
       },
-      { rootMargin }
+      { rootMargin: effectiveMargin, threshold: 0 }
     );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [rootMargin]);
+  }, [rootMargin, shouldLoad]);
 
-  /* …o el navegador en reposo tras abrir la página: los vídeos
-     viajan en segundo plano y están listos al llegar a ellos.
-     No en modo ahorro de datos / red lenta declarada. */
+  /* Precarga en reposo SOLO en escritorio de gama alta sin ahorro de datos */
   useEffect(() => {
     if (shouldLoad) return;
+    if (isCoarsePointer() || getDeviceTier() !== "high") return;
+
     const connection = (
       navigator as Navigator & { connection?: NetworkInformationLike }
     ).connection;
     if (
       connection?.saveData ||
       connection?.effectiveType === "slow-2g" ||
-      connection?.effectiveType === "2g"
+      connection?.effectiveType === "2g" ||
+      connection?.effectiveType === "3g"
     ) {
       return;
     }
@@ -103,27 +99,23 @@ export function LazyVideo({
     };
     if (typeof idleWindow.requestIdleCallback === "function") {
       const id = idleWindow.requestIdleCallback(() => setShouldLoad(true), {
-        timeout: 4500,
+        timeout: 6000,
       });
       return () => idleWindow.cancelIdleCallback?.(id);
     }
-    const timer = setTimeout(() => setShouldLoad(true), 3500);
+    const timer = setTimeout(() => setShouldLoad(true), 5000);
     return () => clearTimeout(timer);
   }, [shouldLoad]);
 
   /* Visibilidad real en pantalla: reproducir / pausar */
   useEffect(() => {
     const element = ref.current;
-    if (!element || !("IntersectionObserver" in window)) {
-      const frame = requestAnimationFrame(() => setOnScreen(true));
-      return () => cancelAnimationFrame(frame);
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => setOnScreen(entry.isIntersecting),
-      { rootMargin: "80px 0px" }
+    if (!element) return;
+    return observeIntersection(
+      element,
+      (isIntersecting) => setOnScreen(isIntersecting),
+      { rootMargin: "80px 0px", threshold: 0 }
     );
-    observer.observe(element);
-    return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
@@ -131,8 +123,6 @@ export function LazyVideo({
     const video = ref.current;
     if (!video) return;
 
-    // En móviles, declarar muted + playsInline en el elemento y
-    // llamar a load() antes de play() mejora el autoplay.
     video.muted = muted ?? false;
     video.playsInline = true;
     video.load();
@@ -142,25 +132,30 @@ export function LazyVideo({
     const video = ref.current;
     if (!video || !shouldLoad || !autoPlay) return;
 
-    if (!onScreen) {
+    if (!onScreen || document.hidden) {
       video.pause();
       return;
     }
 
     let cancelled = false;
     const tryPlay = () => {
-      if (cancelled || !video.paused) return;
+      if (cancelled || document.hidden || !video.paused) return;
       video.play().catch(() => {
-        // El navegador puede bloquear autoplay por ahorro de
-        // datos/energía. El poster permanece como fallback.
+        /* El poster permanece como fallback si el sistema ahorra energía */
       });
     };
+    const onVisibility = () => {
+      if (document.hidden) video.pause();
+      else if (onScreen) tryPlay();
+    };
     video.addEventListener("canplay", tryPlay);
+    document.addEventListener("visibilitychange", onVisibility);
     tryPlay();
 
     return () => {
       cancelled = true;
       video.removeEventListener("canplay", tryPlay);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [shouldLoad, autoPlay, onScreen]);
 
