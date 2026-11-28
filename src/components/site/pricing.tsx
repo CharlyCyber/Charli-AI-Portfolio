@@ -1,7 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { AnimatePresence, motion, useInView } from "framer-motion";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
   BellRing,
@@ -23,8 +24,13 @@ import {
 import { FlipGroup, flipWords } from "@/components/ui/flip-links";
 import { MaskLines, Reveal, EASE_OUT } from "./anim";
 import { SpecialText } from "@/components/ui/special-text";
-import FlowingMenu, { type FlowingMenuItem } from "@/components/ui/flowing-menu";
+import type { FlowingMenuItem } from "@/components/ui/flowing-menu";
 import GradientBlobCard from "@/components/ui/gradient-bold-card";
+import { observeIntersection } from "@/lib/perf";
+
+const FlowingMenu = dynamic(() => import("@/components/ui/flowing-menu"), {
+  ssr: false,
+});
 
 type Tier = {
   name: string;
@@ -640,6 +646,7 @@ function ServiciosPanel({ data }: { data: ServiceGroup }) {
 }
 
 export function Pricing() {
+  const sectionRef = useRef<HTMLElement>(null);
   const [tab, setTab] = useState<CurrencyTab>("cu");
   /* v1.49: pestaña de categoría activa (01–04). La de moneda
      (Nacional/CUP · Internacional/USD) se mantiene en la
@@ -648,8 +655,24 @@ export function Pricing() {
   const [category, setCategory] = useState<Category>("web");
   const tiers = tab === "intl" ? INTERNATIONAL : CUBA;
 
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    return observeIntersection(
+      el,
+      (isIntersecting) => {
+        el.classList.toggle("pricing-offscreen", !isIntersecting);
+      },
+      { rootMargin: "200px 0px", threshold: 0 }
+    );
+  }, []);
+
   return (
-    <section id="tarifas" className="py-20 sm:py-28">
+    <section
+      id="tarifas"
+      ref={sectionRef}
+      className="pricing-offscreen py-20 sm:py-28"
+    >
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
         <Reveal>
           <p className="label-caps">

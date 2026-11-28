@@ -55,7 +55,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { animate, scroll } from "motion";
+import { animate, scroll } from "framer-motion";
 import { FlipText } from "@/components/ui/flip-links";
 
 export type HorizontalScrollSlide = {
@@ -116,11 +116,18 @@ export default function HorizontalScroll({
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let lastW = window.innerWidth;
+    let lastH = window.visualViewport?.height ?? window.innerHeight;
     const bump = () => {
+      const nextW = window.innerWidth;
+      const nextH = window.visualViewport?.height ?? window.innerHeight;
+      if (Math.abs(nextW - lastW) < 2 && Math.abs(nextH - lastH) < 2) return;
+      lastW = nextW;
+      lastH = nextH;
       if (timer !== undefined) clearTimeout(timer);
       timer = setTimeout(() => setGeoKey((k) => k + 1), 180);
     };
-    window.addEventListener("resize", bump);
+    window.addEventListener("resize", bump, { passive: true });
     window.visualViewport?.addEventListener("resize", bump);
     return () => {
       if (timer !== undefined) clearTimeout(timer);
@@ -330,7 +337,7 @@ export default function HorizontalScroll({
             {background}
           </div>
         ) : null}
-        <ul ref={ulRef} className="sticky top-0 z-10 flex">
+        <ul ref={ulRef} className="sticky top-0 z-10 flex will-change-transform">
           {slides.map((slide) => (
             <li
               key={slide.id}
@@ -349,7 +356,7 @@ export default function HorizontalScroll({
                   por defecto — color de la palabra a elección del consumidor
                   sin colisión de utilidades en la cascada. */}
               <h2
-                className={`absolute inset-0 flex items-center justify-center whitespace-nowrap text-[20vw] font-semibold leading-none tracking-tight ${
+                className={`absolute inset-0 flex items-center justify-center whitespace-nowrap text-[20vw] font-semibold leading-none tracking-tight will-change-transform ${
                   wordClassName ?? "text-ink"
                 }`}
               >

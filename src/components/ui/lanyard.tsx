@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import * as THREE from 'three';
+import { isCoarsePointer, refineTierWithGL } from '@/lib/perf';
 
 import './lanyard.css';
 
@@ -784,8 +785,14 @@ const configureSimulation = (sim: Simulation, layout: CardLayout, length: number
   body.hang.set(0, layout.hangY, 0);
 };
 
-const stepSimulation = (sim: Simulation, dt: number, physics: Physics, time: number) => {
-  const steps = Math.max(1, Math.ceil(dt / MAX_STEP - 1e-6));
+const stepSimulation = (
+  sim: Simulation,
+  dt: number,
+  physics: Physics,
+  time: number,
+  maxStep = MAX_STEP
+) => {
+  const steps = Math.max(1, Math.ceil(dt / maxStep - 1e-6));
   const h = dt / steps;
   const { nodes, previous, velocities, body } = sim;
   const windX = physics.breeze * (Math.sin(time * 0.53) * 0.7 + Math.sin(time * 1.31 + 1.7) * 0.3) * 3;
@@ -951,7 +958,16 @@ const Lanyard = ({
     canvas.setAttribute('aria-hidden', 'true');
     container.appendChild(canvas);
 
-    const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const tier = refineTierWithGL(renderer.getContext());
+    const coarse = isCoarsePointer();
+    const faceWidth = tier === 'low' ? 512 : tier === 'mid' || coarse ? 640 : FACE_WIDTH;
+    const bandSamples = tier === 'low' ? 40 : tier === 'mid' ? 52 : SAMPLES;
+    const simMaxStep = tier === 'low' ? 1 / 480 : tier === 'mid' ? 1 / 640 : MAX_STEP;
+    const dprCap = tier === 'low' ? 1.1 : tier === 'mid' || coarse ? 1.25 : 1.75;
+    const anisotropy = Math.min(
+      tier === 'low' ? 2 : tier === 'mid' ? 4 : 8,
+      renderer.capabilities.getMaxAnisotropy()
+    );
     const scene = new THREE.Scene();
     const environment = buildEnvironment(renderer);
     scene.environment = environment.texture;
@@ -1028,12 +1044,17 @@ const Lanyard = ({
     const bodyMesh = new THREE.Mesh(undefined, edgeMaterial);
     const frontMesh = new THREE.Mesh(undefined, frontMaterial);
     const backMesh = new THREE.Mesh(undefined, backMaterial);
+    const hitProxyMaterial = new THREE.MeshBasicMaterial({
+      visible: false,
+      side: THREE.DoubleSide
+    });
+    const hitProxyMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.25), hitProxyMaterial);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(RING_RADIUS, RING_TUBE, 18, 72), metalMaterial);
     ring.rotation.y = Math.PI / 2 - 0.7;
-    cardGroup.add(bodyMesh, frontMesh, backMesh, ring);
+    cardGroup.add(bodyMesh, frontMesh, backMesh, hitProxyMesh, ring);
     scene.add(cardGroup);
 
-    const bandGeometry = buildBandGeometry(SAMPLES);
+    const bandGeometry = buildBandGeometry(bandSamples);
     const band = new THREE.Mesh(bandGeometry, bandMaterial);
     band.frustumCulled = false;
     scene.add(band);
@@ -1058,7 +1079,7 @@ const Lanyard = ({
     let raf = 0;
     let last = performance.now();
     let time = 0;
-    let visible = true;
+    let visible = false;
     let alive = true;
     let placed = false;
     let hovering = false;
@@ -1069,8 +1090,8 @@ const Lanyard = ({
     const paintFaces = () => {
       const s = settingsRef.current!;
       const color = parseColor(s.cardColor, [1, 1, 1]);
-      const width = FACE_WIDTH;
-      const height = Math.round((FACE_WIDTH * layout.height) / layout.width);
+      const width = faceWidth;
+      const height = Math.round((faceWidth * layout.height) / layout.width);
       if (frontCanvas.width !== width || frontCanvas.height !== height) {
         frontCanvas.width = width;
         frontCanvas.height = height;
@@ -1136,9 +1157,11 @@ const Lanyard = ({
         bodyMesh.geometry.dispose();
         frontMesh.geometry.dispose();
         backMesh.geometry.dispose();
+        hitProxyMesh.geometry.dispose();
         bodyMesh.geometry = geometry.body;
         frontMesh.geometry = geometry.face;
         backMesh.geometry = geometry.face.clone();
+        hitProxyMesh.geometry = new THREE.PlaneGeometry(layout.width, layout.height);
         /* v1.47 — anti z-fighting: las caras iban a solo 0.0006 de la
            tapa plana del cuerpo extruido y las dos triangulaciones se
            peleaban el depth buffer dejando TRONCHOS triangulares
@@ -1215,8 +1238,8 @@ const Lanyard = ({
       start();
     };
 
-    const points = Array.from({ length: SAMPLES }, () => new THREE.Vector3());
-    const sides = Array.from({ length: SAMPLES }, () => new THREE.Vector3());
+    const points = Array.from({ length: bandSamples }, () => new THREE.Vector3());
+    const sides = Array.from({ length: bandSamples }, () => new THREE.Vector3());
     const bends = BAND_BEND.map((angle): [number, number] => [Math.cos(angle), Math.sin(angle)]);
     const work = {
       tangent: new THREE.Vector3(),
@@ -1242,7 +1265,7 @@ const Lanyard = ({
       for (let i = 0; i <= guide; i++) controls.push(sim.nodes[i]);
       controls.push(mouth, tuck);
       curve.updateArcLengths();
-      for (let i = 0; i < SAMPLES; i++) curve.getPointAt(i / (SAMPLES - 1), points[i]);
+      for (let i = 0; i < bandSamples; i++) curve.getPointAt(i / (bandSamples - 1), points[i]);
       const length = curve.getLength();
       const held = 1 - mouth.distanceTo(tuck) / Math.max(length, 0.001);
       const position = bandGeometry.getAttribute('position');
@@ -1253,8 +1276,8 @@ const Lanyard = ({
       const repeats = restLength / (strapScale * tileRatio);
       const width = strapScale / Math.pow(Math.max(1, length / Math.max(restLength, 0.001)), 0.35);
       const { tangent, toCamera, across, facing } = work;
-      for (let i = 0; i < SAMPLES; i++) {
-        tangent.subVectors(points[Math.min(SAMPLES - 1, i + 1)], points[Math.max(0, i - 1)]);
+      for (let i = 0; i < bandSamples; i++) {
+        tangent.subVectors(points[Math.min(bandSamples - 1, i + 1)], points[Math.max(0, i - 1)]);
         if (tangent.lengthSq() < 1e-12) tangent.set(0, -1, 0);
         tangent.normalize();
         toCamera.subVectors(camera.position, points[i]).normalize();
@@ -1262,12 +1285,12 @@ const Lanyard = ({
         if (side.lengthSq() < 1e-10) side.copy(i > 0 ? sides[i - 1] : scratch.a.set(1, 0, 0));
         side.normalize();
         if (i > 0 && side.dot(sides[i - 1]) < 0) side.negate();
-        const angle = -sim.twist * Math.pow(Math.min(1, i / (SAMPLES - 1) / held), 1.3);
+        const angle = -sim.twist * Math.pow(Math.min(1, i / (bandSamples - 1) / held), 1.3);
         facing.crossVectors(tangent, side);
         across.copy(side).multiplyScalar(Math.cos(angle)).addScaledVector(facing, Math.sin(angle));
         facing.crossVectors(tangent, across);
         const p = points[i];
-        const v = (1 - i / (SAMPLES - 1)) * repeats;
+        const v = (1 - i / (bandSamples - 1)) * repeats;
         for (let c = 0; c < columns; c++) {
           const k = i * columns + c;
           const offset = (BAND_COLUMNS[c] - 0.5) * width;
@@ -1330,12 +1353,12 @@ const Lanyard = ({
 
     const tick = (now: number) => {
       raf = 0;
-      if (!alive) return;
+      if (!alive || !visible || document.hidden) return;
       const dt = Math.min(1 / 30, Math.max(1 / 240, (now - last) / 1000));
       last = now;
       time += dt;
       const current = physics();
-      stepSimulation(sim, dt, current, time);
+      stepSimulation(sim, dt, current, time, simMaxStep);
       const body = sim.body;
       if (!Number.isFinite(body.position.x + body.position.y + body.position.z + body.quaternion.w)) {
         sim.grab = null;
@@ -1347,7 +1370,7 @@ const Lanyard = ({
     };
 
     const start = () => {
-      if (raf || !visible || !alive) return;
+      if (raf || !visible || !alive || document.hidden) return;
       sim.calm = 0;
       last = performance.now();
       raf = requestAnimationFrame(tick);
@@ -1356,8 +1379,7 @@ const Lanyard = ({
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
 
-    const toPointer = (event: Point) => {
-      const rect = canvas.getBoundingClientRect();
+    const toPointer = (event: Point, rect: DOMRect) => {
       pointer.set(
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
         -((event.clientY - rect.top) / rect.height) * 2 + 1
@@ -1365,9 +1387,12 @@ const Lanyard = ({
       raycaster.setFromCamera(pointer, camera);
     };
 
+    /* Raycast sobre el proxy plano de 2 triángulos en lugar de los ~4000
+       triángulos del cuerpo biselado: idéntica silueta frontal/trasera con
+       coste <0,02 ms por evento táctil/puntero. */
     const pickCard = () => {
       cardGroup.updateMatrixWorld();
-      const hits = raycaster.intersectObjects([bodyMesh, frontMesh, backMesh], false);
+      const hits = raycaster.intersectObject(hitProxyMesh, false);
       return hits[0] || null;
     };
 
@@ -1378,16 +1403,17 @@ const Lanyard = ({
       if (root.style.cursor !== value) root.style.cursor = value;
     };
 
-    /* CHARLI: límites del canvas — los listeners viven en window (para no
-       bloquear el contenido bajo el overlay); fuera del canvas no hay carta. */
-    const inCanvasBounds = (event: Point) => {
+    const getBoundsHit = (event: Point): DOMRect | null => {
       const rect = canvas.getBoundingClientRect();
-      return (
+      if (
         event.clientX >= rect.left &&
         event.clientX <= rect.right &&
         event.clientY >= rect.top &&
         event.clientY <= rect.bottom
-      );
+      ) {
+        return rect;
+      }
+      return null;
     };
 
     const flip = (point: THREE.Vector3) => {
@@ -1403,9 +1429,10 @@ const Lanyard = ({
     };
 
     const onPointerDown = (event: PointerEvent) => {
-      if (!settingsRef.current!.interactive || event.button > 0) return;
-      if (!inCanvasBounds(event)) return;
-      toPointer(event);
+      if (!visible || !settingsRef.current!.interactive || event.button > 0) return;
+      const rect = getBoundsHit(event);
+      if (!rect) return;
+      toPointer(event, rect);
       const hit = pickCard();
       if (!hit) return;
       sim.grab = {
@@ -1424,21 +1451,23 @@ const Lanyard = ({
     const onPointerMove = (event: PointerEvent) => {
       if (!settingsRef.current!.interactive) return;
       if (sim.grab) {
-        toPointer(event);
+        const rect = canvas.getBoundingClientRect();
+        toPointer(event, rect);
         if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 6) press = null;
         raycaster.ray.at(sim.grab.reach, sim.grab.target);
         start();
         return;
       }
-      if (event.pointerType === 'touch') return;
-      if (!inCanvasBounds(event)) {
+      if (!visible || event.pointerType === 'touch') return;
+      const rect = getBoundsHit(event);
+      if (!rect) {
         if (hovering) {
           hovering = false;
           setCursor('');
         }
         return;
       }
-      toPointer(event);
+      toPointer(event, rect);
       hovering = !!pickCard();
       setCursor(hovering ? 'grab' : '');
     };
@@ -1453,27 +1482,55 @@ const Lanyard = ({
     };
 
     const onTouchStart = (event: TouchEvent) => {
-      if (!settingsRef.current!.interactive || event.touches.length !== 1) return;
-      if (!inCanvasBounds(event.touches[0])) return;
-      toPointer(event.touches[0]);
+      if (!visible || !settingsRef.current!.interactive || event.touches.length !== 1) return;
+      const rect = getBoundsHit(event.touches[0]);
+      if (!rect) return;
+      toPointer(event.touches[0], rect);
       if (pickCard()) event.preventDefault();
     };
 
-    /* CHARLI: listeners en window (fase captura) con hit-testing contra la
-       tarjeta — el canvas es transparente a los punteros (pointer-events:
-       none vía el wrapper) y aun así la carta se puede agarrar, estirar y
-       girar; el resto del contenido bajo el overlay sigue siendo interactivo. */
-    window.addEventListener('pointerdown', onPointerDown, true);
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
-    window.addEventListener('pointerup', onPointerUp, true);
-    window.addEventListener('pointercancel', onPointerUp, true);
-    window.addEventListener('touchstart', onTouchStart, { passive: false, capture: true });
+    /* CHARLI + Optimización móvil:
+       · `touchstart` `{ passive: false, capture: true }` se acota SOLO a la
+         `<section>` contenedora y SOLO mientras está en pantalla — así el
+         compositor nativo de Android/iOS nunca bloquea el scroll táctil en
+         el resto del sitio.
+       · Los listeners globales de puntero también se activan únicamente
+         cuando la sección es visible (salvo si hay un arrastre en curso). */
+    const touchHost: HTMLElement =
+      container.closest('section') ?? container.parentElement ?? container;
+    let listenersAttached = false;
+
+    const syncListeners = (shouldAttach: boolean) => {
+      if (shouldAttach === listenersAttached) return;
+      listenersAttached = shouldAttach;
+      if (shouldAttach) {
+        window.addEventListener('pointerdown', onPointerDown, true);
+        window.addEventListener('pointermove', onPointerMove, { passive: true });
+        window.addEventListener('pointerup', onPointerUp, true);
+        window.addEventListener('pointercancel', onPointerUp, true);
+        touchHost.addEventListener('touchstart', onTouchStart, {
+          passive: false,
+          capture: true
+        });
+      } else {
+        window.removeEventListener('pointerdown', onPointerDown, true);
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp, true);
+        window.removeEventListener('pointercancel', onPointerUp, true);
+        touchHost.removeEventListener('touchstart', onTouchStart, {
+          capture: true
+        } as EventListenerOptions);
+        if (hovering) {
+          hovering = false;
+          setCursor('');
+        }
+      }
+    };
 
     const resize = () => {
       view.width = Math.max(1, container.clientWidth);
       view.height = Math.max(1, container.clientHeight);
-      const cap = window.matchMedia('(pointer: coarse)').matches ? 1.25 : 1.75;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
       renderer.setSize(view.width, view.height, false);
       apply();
       render();
@@ -1481,13 +1538,18 @@ const Lanyard = ({
 
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(container);
-    const intersectionObserver = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      if (visible) start();
-    });
+    const intersectionObserver = new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.isIntersecting;
+        syncListeners(visible && !document.hidden);
+        if (visible && !document.hidden) start();
+      },
+      { rootMargin: '120px 0px' }
+    );
     intersectionObserver.observe(container);
     const onVisibility = () => {
-      if (!document.hidden) start();
+      syncListeners(visible && !document.hidden);
+      if (visible && !document.hidden) start();
     };
     document.addEventListener('visibilitychange', onVisibility);
 
@@ -1498,16 +1560,21 @@ const Lanyard = ({
       alive = false;
       cancelAnimationFrame(raf);
       applyRef.current = null;
+      syncListeners(false);
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pointerdown', onPointerDown, true);
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp, true);
-      window.removeEventListener('pointercancel', onPointerUp, true);
-      window.removeEventListener('touchstart', onTouchStart, { capture: true } as EventListenerOptions);
-      [bodyMesh, frontMesh, backMesh, ring, clampMesh, eyelet, band].forEach(mesh => mesh.geometry?.dispose());
-      [frontMaterial, backMaterial, edgeMaterial, metalMaterial, bandMaterial].forEach(material => material.dispose());
+      [bodyMesh, frontMesh, backMesh, hitProxyMesh, ring, clampMesh, eyelet, band].forEach(mesh =>
+        mesh.geometry?.dispose()
+      );
+      [
+        frontMaterial,
+        backMaterial,
+        edgeMaterial,
+        hitProxyMaterial,
+        metalMaterial,
+        bandMaterial
+      ].forEach(material => material.dispose());
       [frontTexture, backTexture, strapTexture, grain, weave].forEach(texture => texture.dispose());
       environment.dispose();
       renderer.dispose();

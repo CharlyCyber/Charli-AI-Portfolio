@@ -216,26 +216,61 @@ export const LoopingWords: React.FC<LoopingWordsProps> = ({
     };
 
     const t0 = performance.now();
+    let inViewport = true;
+    let lastRafAt = 0;
 
-    /* Latido doble sobre el mismo render idempotente:
-       · rAF → 60 fps donde el bucle de render vive (suavidad).
-       · interval de 50 ms → garantía donde rAF está congelado
-         (vista previa embebida): los timers SÍ disparan y cada
-         escritura directa de estilo SÍ se pinta. */
-    /* performance.now() (y NO el timestamp del callback): bajo throttle
-       el timestamp del frame puede ir retrasado o coalescido — siempre
-       el mismo reloj fresco que el interval. */
-    const rafLoop = () => {
-      render(performance.now());
-      if (!disposed) rafId = requestAnimationFrame(rafLoop);
+    const stopLoops = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (timerId) {
+        window.clearInterval(timerId);
+        timerId = 0;
+      }
     };
-    rafId = requestAnimationFrame(rafLoop);
-    timerId = window.setInterval(() => render(performance.now()), TICK_MS);
-    render(performance.now());
+
+    const rafLoop = () => {
+      rafId = 0;
+      if (disposed || !inViewport || document.hidden) return;
+      const now = performance.now();
+      lastRafAt = now;
+      render(now);
+      rafId = requestAnimationFrame(rafLoop);
+    };
+
+    const startLoops = () => {
+      if (disposed || !inViewport || document.hidden) return;
+      render(performance.now());
+      if (!rafId) rafId = requestAnimationFrame(rafLoop);
+      if (!timerId) {
+        timerId = window.setInterval(() => {
+          if (disposed || !inViewport || document.hidden) return;
+          const now = performance.now();
+          if (now - lastRafAt < 120) return;
+          render(now);
+        }, TICK_MS);
+      }
+    };
+
+    startLoops();
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          inViewport = entry.isIntersecting;
+          if (inViewport) startLoops();
+          else stopLoops();
+        }
+      },
+      { rootMargin: "15% 0px" },
+    );
+    io.observe(root);
 
     /* Al volver a la pestaña/preview: catch-up inmediato. */
     const onVisible = () => {
-      if (!document.hidden) render(performance.now());
+      if (document.hidden) stopLoops();
+      else startLoops();
     };
     document.addEventListener("visibilitychange", onVisible);
 
@@ -249,7 +284,7 @@ export const LoopingWords: React.FC<LoopingWordsProps> = ({
       roTimer = window.setTimeout(() => {
         if (disposed) return;
         widths = []; // fuerza re-medición en el próximo latido
-        render(performance.now());
+        if (inViewport && !document.hidden) render(performance.now());
       }, 160);
     });
     ro.observe(root);
@@ -259,17 +294,17 @@ export const LoopingWords: React.FC<LoopingWordsProps> = ({
         .then(() => {
           if (disposed) return;
           widths = [];
-          render(performance.now());
+          if (inViewport && !document.hidden) render(performance.now());
         })
         .catch(() => {});
     }
 
     return () => {
       disposed = true;
-      cancelAnimationFrame(rafId);
-      window.clearInterval(timerId);
+      stopLoops();
       window.clearTimeout(roTimer);
       document.removeEventListener("visibilitychange", onVisible);
+      io.disconnect();
       ro.disconnect();
     };
     // Las words son estáticas en el hero (CONFIG); el efecto se monta

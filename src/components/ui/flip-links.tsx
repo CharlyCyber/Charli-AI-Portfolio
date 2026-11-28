@@ -6,49 +6,26 @@ import React, {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from "react";
+import { observeIntersection } from "@/lib/perf";
 
 /* ─────────────────────────────────────────────────────────────────
    FlipLinks — efecto "flip" letra a letra (basado en el componente
    Flip Link de 21st.dev / vaib215), integrado a la escala del sitio
    con TRIPLE disparo que NO depende del cursor:
 
-   1 · Ola al entrar en viewport — cuando un titular (o el label de
-       un botón) entra en pantalla, sus palabras voltean en cascada
-       (25 ms/letra, encadenadas entre palabras) SIN cursor. Al
-       volver a entrar, vuelve a olear (con anti-rebote de 1,8 s).
+   1 · Ola al entrar en viewport
+   2 · Burbuja en bucle (~4,6 s mientras permanece visible)
+   3 · Hover (e incluyendo superficie completa vía <FlipGroup>)
 
-   2 · Burbuja en bucle — mientras el texto permanece visible en el
-       viewport, la ola se repite cada ~4,6 s (hold 1,6 s). Los
-       timers solo corren para texto VISIBLE: nada de olas a ciegas
-       en secciones lejanas (v1.11 burbujeaba siempre, aunque el
-       titular estuviera fuera de pantalla).
-
-   3 · Hover — el clásico del original: la palabra voltea al pasar
-       el cursor con respuesta inmediata (stagger solo por letra,
-       sin el retardo de la ola). En botones, <FlipGroup> extiende
-       el hover a TODA la superficie (iconos y padding incluidos).
-
-   · `flipWords(node)` — envuelve cada PALABRA de un ReactNode en un
-     <FlipText>, conservando los elementos anidados (spans con
-     itálicas, enlaces…), el flujo inline (los saltos de línea
-     naturales siguen funcionando) y encadenando los retardos para
-     que toda la línea voltee como una sola ola.
-
-   Notas de la implementación:
-   · Las letras son inline-block en flujo normal (no flex): así se
-     conserva el letter-spacing del titular entre letras.
-   · `pb/-mb 0.14em` + `translateY(±120%)`: los descendentes (g, j,
-     p, q, y…) nunca se recortan en reposo y la fila entrante queda
-     totalmente oculta bajo el borde inferior.
-   · Fase por hash del texto (determinista: idéntica en SSR y
-     cliente, sin mismatch de hidratación).
-   · Arranque: la primera ola se pospone hasta que la cortina del
-     loader termina de levantar (~4,2 s; 0,5 s si ya se cargó en la
-     sesión) para que el hero no voltee a ciegas tras el telón.
-   · `prefers-reduced-motion`: se desactivan las olas automáticas
-     (la de viewport y la burbuja); el hover se mantiene.
+   Optimizaciones de rendimiento móvil (sin alterar nada visual):
+   · Un único IntersectionObserver compartido para todas las palabras.
+   · Cero re-renders de React en olas de entrada, burbujas periódicas
+     y hover: las transiciones se gobiernan escribiendo `data-flip` y
+     `data-wave` directamente en el nodo DOM junto con las variables
+     CSS `--d-hover` / `--d-wave`.
    ───────────────────────────────────────────────────────────────── */
 
 const FLIP_LETTER_MS = 25; // escalonado por letra (como el original)
@@ -64,9 +41,6 @@ const BOOT_MS =
     ? Date.now()
     : 0;
 
-/** Retardo de la primera ola: tras la cortina del loader inicial
- *  (~2,9 s de contador + 1 s de cortina) o casi nada si el loader
- *  ya se completó antes en esta sesión (sessionStorage). */
 function firstWaveDelay(): number {
   try {
     if (sessionStorage.getItem("charli-loader-done") === "1") return 500;
@@ -94,21 +68,14 @@ export function extractText(node: ReactNode): string {
   return "";
 }
 
-/* ── Contexto de hover de grupo (botones: flip en toda la
-     superficie del botón, no solo sobre la palabra) ─────────── */
+/* ── Contexto de hover de grupo ─────────────────────────────── */
 const FlipHoverCtx = createContext(false);
 
-/** Envuelve un botón/enlace para que el volteo letra a letra de su
- *  label responda al hover sobre CUALQUIER parte del botón (iconos,
- *  padding…). React propaga mouseenter/mouseleave sintéticos desde
- *  los descendientes, así que basta con envolver el elemento. */
 export function FlipGroup({
   children,
   className,
 }: {
   children: ReactNode;
-  /** Display del wrapper: "block"/"w-full" para botones full-width,
-   *  "inline-block" para el resto. Por defecto inline-block. */
   className?: string;
 }) {
   const [hover, setHover] = useState(false);
@@ -142,94 +109,123 @@ export function FlipText({
   auto?: boolean;
   className?: string;
 }) {
-  const [hover, setHover] = useState(false);
-  const [bubble, setBubble] = useState(false);
-  const [visible, setVisible] = useState(false);
   const groupHover = useContext(FlipHoverCtx);
-  const active = hover || groupHover || bubble;
   const ownPhase = phase ?? textPhase(text);
 
   const ref = useRef<HTMLSpanElement>(null);
-  const wavedRef = useRef(false); // ¿ya soltó su primera ola?
-  const lastWaveRef = useRef(0); // instante de la última ola
+  const hoverRef = useRef(false);
+  const groupHoverRef = useRef(groupHover);
+  const bubbleRef = useRef(false);
+  const wavedRef = useRef(false);
+  const lastWaveRef = useRef(0);
 
-  /* Visibilidad en viewport: un IntersectionObserver por palabra.
-     rootMargin vertical amplio → la ola arranca justo antes de que
-     el titular cruce el borde (y para las palabras gigantes del
-     carrusel horizontal, al cruzar el borde lateral). */
+  const syncDom = () => {
+    const el = ref.current;
+    if (!el) return;
+    const active =
+      hoverRef.current || groupHoverRef.current || bubbleRef.current;
+    el.dataset.flip = active ? "1" : "0";
+    el.dataset.wave = bubbleRef.current ? "1" : "0";
+  };
+
+  useEffect(() => {
+    groupHoverRef.current = groupHover;
+    syncDom();
+  }, [groupHover]);
+
   useEffect(() => {
     const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) setVisible(e.isIntersecting);
-      },
-      { rootMargin: "10% 0px 10% 0px" },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
-  /* Olas automáticas — solo mientras la palabra es visible. */
-  useEffect(() => {
-    if (!visible || !auto) return;
+    if (!el || !auto) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     let up: number | undefined;
     let down: number | undefined;
+    let isVisible = false;
 
-    const now = Date.now();
-    let firstDelay: number;
-    if (!wavedRef.current) {
-      const warm = Math.max(0, BOOT_MS + firstWaveDelay() - now);
-      /* primera ola: tras la cortina del loader (si aún no pasó) con
-         un pequeño desfase por hash; si ya pasó (sección profunda a
-         la que el usuario llega scrolleando), ola casi inmediata */
-      firstDelay = warm > 0 ? warm + (ownPhase % 900) : REENTRY_DELAY;
-    } else {
-      /* re-entrada en viewport: ola inmediata con anti-rebote */
-      const since = now - lastWaveRef.current;
-      firstDelay =
-        since < REENTRY_COOLDOWN ? REENTRY_COOLDOWN - since : REENTRY_DELAY;
-    }
-
-    const fire = () => {
-      wavedRef.current = true;
-      lastWaveRef.current = Date.now();
-      setBubble(true);
-      down = window.setTimeout(() => setBubble(false), AUTO_HOLD);
-      up = window.setTimeout(fire, AUTO_INTERVAL);
+    const clearWaveTimers = () => {
+      if (up !== undefined) {
+        window.clearTimeout(up);
+        up = undefined;
+      }
+      if (down !== undefined) {
+        window.clearTimeout(down);
+        down = undefined;
+      }
+      if (bubbleRef.current) {
+        bubbleRef.current = false;
+        syncDom();
+      }
     };
-    up = window.setTimeout(fire, firstDelay);
+
+    const scheduleWave = () => {
+      clearWaveTimers();
+      if (!isVisible || document.hidden) return;
+
+      const now = Date.now();
+      let firstDelay: number;
+      if (!wavedRef.current) {
+        const warm = Math.max(0, BOOT_MS + firstWaveDelay() - now);
+        firstDelay = warm > 0 ? warm + (ownPhase % 900) : REENTRY_DELAY;
+      } else {
+        const since = now - lastWaveRef.current;
+        firstDelay =
+          since < REENTRY_COOLDOWN ? REENTRY_COOLDOWN - since : REENTRY_DELAY;
+      }
+
+      const fire = () => {
+        if (!isVisible || document.hidden) return;
+        wavedRef.current = true;
+        lastWaveRef.current = Date.now();
+        bubbleRef.current = true;
+        syncDom();
+        down = window.setTimeout(() => {
+          bubbleRef.current = false;
+          syncDom();
+        }, AUTO_HOLD);
+        up = window.setTimeout(fire, AUTO_INTERVAL);
+      };
+
+      up = window.setTimeout(fire, firstDelay);
+    };
+
+    const stopObserve = observeIntersection(
+      el,
+      (visible) => {
+        if (visible === isVisible) return;
+        isVisible = visible;
+        if (visible) scheduleWave();
+        else clearWaveTimers();
+      },
+      "10% 0px 10% 0px",
+    );
+
+    const onVisibility = () => {
+      if (document.hidden) clearWaveTimers();
+      else if (isVisible) scheduleWave();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
-      if (up !== undefined) window.clearTimeout(up);
-      if (down !== undefined) window.clearTimeout(down);
-      /* si la palabra sale de viewport a mitad de ola, baja limpia */
-      setBubble(false);
+      stopObserve();
+      document.removeEventListener("visibilitychange", onVisibility);
+      clearWaveTimers();
     };
-  }, [visible, auto, ownPhase]);
+  }, [auto, ownPhase]);
 
   const letters = text.split("");
 
-  const row = (rest: string, flipped: string, hidden: boolean) => (
-    <span
-      className={hidden ? "absolute inset-0" : undefined}
-      aria-hidden="true"
-    >
+  const renderRow = (rowClass: string) => (
+    <span className={rowClass} aria-hidden="true">
       {letters.map((ch, i) => (
         <span
           key={i}
-          className="inline-block whitespace-pre transition-transform duration-300 ease-in-out"
-          style={{
-            /* la ola automática usa el retardo encadenado (cascada
-               entre palabras); el hover responde YA, con el stagger
-               solo por letra del original */
-            transitionDelay: bubble
-              ? `${delay + i * FLIP_LETTER_MS}ms`
-              : `${i * FLIP_LETTER_MS}ms`,
-            transform: active ? flipped : rest,
-          }}
+          className="flip-ch"
+          style={
+            {
+              "--d-hover": `${i * FLIP_LETTER_MS}ms`,
+              "--d-wave": `${delay + i * FLIP_LETTER_MS}ms`,
+            } as CSSProperties
+          }
         >
           {ch === " " ? "\u00A0" : ch}
         </span>
@@ -240,14 +236,21 @@ export function FlipText({
   return (
     <span
       ref={ref}
-      className={`relative inline-block overflow-hidden whitespace-nowrap pl-[0.06em] -ml-[0.06em] pr-[0.1em] -mr-[0.1em] pb-[0.14em] -mb-[0.14em] ${className ?? ""}`}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      data-flip={groupHover ? "1" : "0"}
+      data-wave="0"
+      className={`flip-word relative inline-block overflow-hidden whitespace-nowrap pl-[0.06em] -ml-[0.06em] pr-[0.1em] -mr-[0.1em] pb-[0.14em] -mb-[0.14em] ${className ?? ""}`}
+      onMouseEnter={() => {
+        hoverRef.current = true;
+        syncDom();
+      }}
+      onMouseLeave={() => {
+        hoverRef.current = false;
+        syncDom();
+      }}
     >
-      {/* texto real para lectores de pantalla; las filas están ocultas */}
       <span className="sr-only">{text}</span>
-      {row("translateY(0)", "translateY(-120%)", false)}
-      {row("translateY(120%)", "translateY(0)", true)}
+      {renderRow("flip-r1")}
+      {renderRow("flip-r2 absolute inset-0")}
     </span>
   );
 }
@@ -257,7 +260,7 @@ type WrapCtx = { delay: number; phase: number; auto: boolean };
 
 function wrapNode(node: ReactNode, ctx: WrapCtx, key: string): ReactNode {
   if (typeof node === "string") {
-    if (!node.trim()) return node; // separadores → texto normal
+    if (!node.trim()) return node;
     const parts = node.split(/(\s+)/);
     const out: ReactNode[] = [];
     parts.forEach((part, i) => {
@@ -275,7 +278,7 @@ function wrapNode(node: ReactNode, ctx: WrapCtx, key: string): ReactNode {
           delay={wordDelay}
           phase={ctx.phase}
           auto={ctx.auto}
-        />
+        />,
       );
     });
     return out.length === 1 ? out[0] : out;
@@ -293,7 +296,7 @@ function wrapNode(node: ReactNode, ctx: WrapCtx, key: string): ReactNode {
     return React.cloneElement(
       node,
       { key: node.key ?? key },
-      wrapNode(children, ctx, key)
+      wrapNode(children, ctx, key),
     );
   }
   return node;
@@ -301,7 +304,7 @@ function wrapNode(node: ReactNode, ctx: WrapCtx, key: string): ReactNode {
 
 export function flipWords(
   node: ReactNode,
-  opts?: { phase?: number; auto?: boolean }
+  opts?: { phase?: number; auto?: boolean },
 ): ReactNode {
   const ctx: WrapCtx = {
     delay: 0,
@@ -311,9 +314,6 @@ export function flipWords(
   return wrapNode(node, ctx, "f");
 }
 
-/* ── FlipLink — componente original (demo) ────────────────────
-   Versión hover-only del efecto, tal como fue publicada; se
-   mantiene como referencia/demo del patrón original. */
 export const FlipLink = ({ children, href }: { children: string; href: string }) => {
   return (
     <a

@@ -7,6 +7,11 @@ import { Code2, Cpu, MessageCircle, Terminal } from "lucide-react";
 import { MaskLines, Reveal } from "./anim";
 import { SpecialText } from "@/components/ui/special-text";
 import { CurvedLoop } from "@/components/ui/curved-text-loop";
+import {
+  getDeviceTier,
+  isCoarsePointer,
+  observeIntersection,
+} from "@/lib/perf";
 const Lanyard = dynamic(() => import("@/components/ui/lanyard"), {
   ssr: false,
 });
@@ -80,22 +85,34 @@ function useCardCalibration() {
      animación, solo deja la tarjeta lista al llegar. */
   useEffect(() => {
     const section = sectionRef.current;
-    if (!section) return;
+    if (!section || shouldLoadLanyard) return;
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        setShouldLoadLanyard(true);
-        observer.disconnect();
+    const tier = getDeviceTier();
+    const coarse = isCoarsePointer();
+    const margin =
+      tier === "low"
+        ? "1400px 0px"
+        : tier === "mid" || coarse
+          ? "2000px 0px"
+          : "2500px 0px";
+
+    return observeIntersection(
+      section,
+      (isIntersecting) => {
+        if (isIntersecting) setShouldLoadLanyard(true);
       },
-      { rootMargin: "2500px 0px" }
+      { rootMargin: margin, threshold: 0 }
     );
-    observer.observe(section);
-    return () => observer.disconnect();
-  }, []);
+  }, [shouldLoadLanyard]);
 
   useEffect(() => {
     if (shouldLoadLanyard) return;
+    /* En móviles o gama baja/media evitamos compilar shaders PBR de
+       Three.js y subir texturas a los 5s mientras el usuario sigue en
+       el Hero WebGL; el margen de 1400–2000 px superior ya la deja
+       lista mucho antes de llegar a «Sobre mí». */
+    if (isCoarsePointer() || getDeviceTier() !== "high") return;
+
     const idleWindow = window as Window & {
       requestIdleCallback?: (
         cb: () => void,
@@ -272,6 +289,8 @@ export function Autodidact() {
               <img
                 src="/images/charli-perfil.jpg"
                 alt=""
+                loading="lazy"
+                decoding="async"
                 className="h-auto w-[min(72vw,320px)] rounded-[1.45rem] border border-black/10 object-cover shadow-[0_24px_64px_-30px_rgba(15,16,17,0.55)]"
               />
             </div>
@@ -350,6 +369,8 @@ export function Autodidact() {
                   <img
                     src="/images/charli-avatar.jpg"
                     alt="Charli"
+                    loading="lazy"
+                    decoding="async"
                     className="size-6 rounded-full object-cover"
                   />
                   <span className="text-[11px] text-ink-soft/60">

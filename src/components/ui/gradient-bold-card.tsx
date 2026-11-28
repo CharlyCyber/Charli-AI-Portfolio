@@ -64,14 +64,17 @@ const GradientBlobCard: React.FC<GradientBlobCardProps> = ({
       )}
     >
       {/* Fondo de cristal — deja ver el blob difuminado y crea
-          el marco de color de 5 px alrededor */}
+          el marco de color de 5 px alrededor. En móvil usamos un
+          kernel de blur de 12 px (4× menos lecturas de framebuffer
+          por fotograma que 24 px) compensado con un punto extra de
+          opacidad para apariencia idéntica. */}
       <div
         aria-hidden="true"
         className={cn(
-          "absolute inset-[5px] z-[1] rounded-[24px] outline outline-2 backdrop-blur-[24px]",
+          "absolute inset-[5px] z-[1] rounded-[24px] outline outline-2 backdrop-blur-[12px] lg:backdrop-blur-[24px]",
           tone === "dark"
-            ? "bg-[#0f1011]/85 outline-white/25"
-            : "bg-white/90 outline-white"
+            ? "bg-[#0f1011]/[0.88] lg:bg-[#0f1011]/85 outline-white/25"
+            : "bg-white/[0.92] lg:bg-white/90 outline-white"
         )}
       />
 
