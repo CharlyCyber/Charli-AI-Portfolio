@@ -39,7 +39,7 @@ const COPY: Record<Lang, {
   capsLabel: string;
   contactLabel: string;
   copyEmail: string;
-  legal: [string, string, string];
+  bottomNote: string;
   brief: string;
 }> = {
   es: {
@@ -71,7 +71,7 @@ const COPY: Record<Lang, {
     capsLabel: "Capacidades:",
     contactLabel: "Pongámonos en contacto:",
     copyEmail: "Copiar correo",
-    legal: ["Política de privacidad", "Términos de uso", "Cookies"],
+    bottomNote: "100 % Asíncrono · ES / EN",
     /* Plantilla de brief (≈2 minutos) que se abre ya redactada en WhatsApp. */
     brief:
       "Hola Charli, este es mi brief:\n1) Negocio / marca:\n2) Qué necesito:\n3) Objetivo:\n4) Referencias (links):\n5) Presupuesto y fecha:",
@@ -105,7 +105,7 @@ const COPY: Record<Lang, {
     capsLabel: "Capabilities:",
     contactLabel: "Get in touch:",
     copyEmail: "Copy email",
-    legal: ["Privacy policy", "Terms of use", "Cookies"],
+    bottomNote: "100% Async · ES / EN",
     brief:
       "Hi Charli, here's my brief:\n1) Business / brand:\n2) What I need:\n3) Goal:\n4) References (links):\n5) Budget and deadline:",
   },
@@ -377,21 +377,11 @@ export function Footer() {
               © 2026 CHARLI AI™ — Portfolio &amp; Commercial Brief v4
             </SpecialText>
           </p>
-          <ul className="flex items-center gap-5 text-[12.5px] text-white/40">
-            {[
-              { href: "#", label: t.legal[0] },
-              { href: "#", label: t.legal[1] },
-              { href: "#", label: t.legal[2] },
-            ].map((l, i) => (
-              <li key={i}>
-                <a href={l.href} className="transition-colors hover:text-white">
-                  <SpecialText inView delay={i * 0.1} speed={15}>
-                    {l.label}
-                  </SpecialText>
-                </a>
-              </li>
-            ))}
-          </ul>
+          <p className="text-[12.5px] text-white/40">
+            <SpecialText inView delay={0.1} speed={15}>
+              {t.bottomNote}
+            </SpecialText>
+          </p>
         </div>
       </div>
     </footer>

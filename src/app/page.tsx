@@ -10,7 +10,6 @@ import { Autodidact } from "@/components/site/autodidact";
 import { DarkStatement } from "@/components/site/dark-statement";
 import { Pricing } from "@/components/site/pricing";
 import { Footer } from "@/components/site/footer";
-import { CookieBanner } from "@/components/site/cookie-banner";
 
 export default function Home() {
   return (
@@ -40,7 +39,6 @@ export default function Home() {
         </main>
         <Footer />
       </div>
-      <CookieBanner />
     </SmoothScroll>
   );
 }
