@@ -123,6 +123,23 @@
 }
 .sh-root *, .sh-root *::before, .sh-root *::after { box-sizing: border-box; }
 .sh-stage { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+/* v1.52 (prueba) — cubo de cristal en lugar de la escultura.
+   · el lienzo del cubo recibe el puntero para poder arrastrarlo
+     (con pan-y, para que el gesto vertical siga haciendo scroll)
+   · toda la capa se funde hacia el fondo del hero por abajo, así
+     el contenido editorial y el crédito se leen sobre el beige */
+.sh-stage[data-cube] { pointer-events: auto; touch-action: pan-y; }
+.sh-stage[data-cube]::after {
+  content: "";
+  position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: linear-gradient(180deg,
+    #EBE9E5 0%,
+    rgba(235, 233, 229, 0) 14%,
+    rgba(235, 233, 229, 0) 58%,
+    rgba(235, 233, 229, 0.34) 72%,
+    rgba(235, 233, 229, 0.72) 86%,
+    rgba(235, 233, 229, 0.94) 96%);
+}
 .sh-canvas {
   position: absolute; inset: 0; width: 100%; height: 100%;
   display: block; opacity: 0; transition: opacity 0.5s ease;
