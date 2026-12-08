@@ -11,8 +11,8 @@
    (DeviceOrientation + permiso iOS).
    ──────────────────────────────────────────────────────────────── */
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Smartphone } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import { FlipGroup, FlipText, flipWords } from "@/components/ui/flip-links";
 import { LoopingWords } from "@/components/ui/looping-words-with-gsap";
 import { SpecialText } from "@/components/ui/special-text";
@@ -54,8 +54,6 @@ const COPY: Record<Lang, {
   asyncNote: string;
   hint: string;
   hintTouch: string;
-  hintTilt: string;
-  tiltPill: string;
   credit: string;
   sectionLabel: string;
 }> = {
@@ -77,8 +75,6 @@ const COPY: Record<Lang, {
     asyncNote: "100 % asíncrono · Cero reuniones · Prototipo vivo en 48 h",
     hint: "Arrastra para girar el cubo",
     hintTouch: "Arrastra para girar el cubo",
-    hintTilt: "Inclina el móvil y el cubo gira",
-    tiltPill: "Activar movimiento",
     credit: "motion según guglielmogiannattasio.it",
     sectionLabel: "CHARLI AI — presentación",
   },
@@ -100,8 +96,6 @@ const COPY: Record<Lang, {
     asyncNote: "100% async · Zero meetings · Live prototype in 48 h",
     hint: "Drag to orbit the cube",
     hintTouch: "Drag to orbit the cube",
-    hintTilt: "Tilt your phone to orbit the cube",
-    tiltPill: "Enable motion",
     credit: "motion by guglielmogiannattasio.it",
     sectionLabel: "CHARLI AI — introduction",
   },
@@ -1074,67 +1068,23 @@ function computeRect(
 export function LiquidHero() {
   const rootRef = useRef<HTMLElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
-  const heroVisibleRef = useRef(true);
-  const tiltBase = useRef<{ gamma: number; beta: number } | null>(null);
-  const tiltOnRef = useRef(false);
   const touchedRef = useRef(false);
 
   /* v1.52 (prueba) — la escultura de partículas se sustituye por el
      cubo de cristal (WebGL2, `components/ui/glass-cube`), a sangre
      sobre el hero. El motor de partículas (LiquidEngine, más abajo)
-     permanece sin tocar para poder volver atrás sin restaurar nada. */
+     permanece sin tocar para poder volver atrás sin restaurar nada.
+     v1.53: fuera la píldora «Activar movimiento» y la inclinación del
+     móvil (eran de la escultura); el cubo ya se mueve e interactúa
+     solo con arrastre. */
   const [touched, setTouched] = useState(false);
-  const [tiltOn, setTiltOn] = useState(false);
-  const [isTouch, setIsTouch] = useState(false);
-  /* En táctil la píldora «Activar movimiento» está disponible desde
-     el principio (ya no hay que tocar primero). Hasta que el loader
-     termina, la cortina la tapa igualmente. */
-  const [showPill, setShowPill] = useState(false);
 
   /* el bucle del titular arranca al levantarse la cortina del loader */
   const { done: loaderDone } = useLoaderState();
 
-  /* ── tilt: inclinar el móvil gira la cámara del cubo (deriva) ── */
-  const onDeviceOrientation = useCallback((e: DeviceOrientationEvent) => {
-    if (!heroVisibleRef.current || document.hidden) return;
-    if (e.gamma == null && e.beta == null) return;
-    if (!tiltBase.current) tiltBase.current = { gamma: e.gamma ?? 0, beta: e.beta ?? 0 };
-    if (!touchedRef.current) {
-      touchedRef.current = true;
-      setTouched(true);
-    }
-  }, []);
-
-  const enableTilt = useCallback(async () => {
-    const DOE = window.DeviceOrientationEvent as
-      (typeof DeviceOrientationEvent & { requestPermission?: () => Promise<string> }) | undefined;
-    if (DOE && typeof DOE.requestPermission === "function") {
-      try {
-        const res = await DOE.requestPermission();
-        if (res !== "granted") return;
-      } catch { return; }
-    }
-    window.addEventListener("deviceorientation", onDeviceOrientation);
-    tiltBase.current = null;
-    tiltOnRef.current = true;
-    setTiltOn(true);
-    setShowPill(false);
-  }, [onDeviceOrientation]);
-
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-
-    const rmQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const touchQuery = window.matchMedia("(pointer: coarse)");
-    const syncTouch = () => {
-      setIsTouch(touchQuery.matches);
-      if (!touchQuery.matches) setShowPill(false);
-      else if (!tiltOnRef.current) setShowPill(true);
-    };
-    /* sin setState síncrono dentro del efecto */
-    const touchRaf = requestAnimationFrame(syncTouch);
-    touchQuery.addEventListener?.("change", syncTouch);
 
     /* el aviso se centra sobre el cubo (tercio superior del hero) */
     const place = () => {
@@ -1148,33 +1098,27 @@ export function LiquidHero() {
     const ro = new ResizeObserver(place);
     ro.observe(root);
 
-    const io = new IntersectionObserver((entries) => {
-      for (const en of entries) heroVisibleRef.current = en.isIntersecting;
-    });
-    io.observe(root);
-
+    /* el aviso desaparece al primer toque/arrastre sobre el cubo */
     const mark = () => {
       if (!touchedRef.current) {
         touchedRef.current = true;
         setTouched(true);
       }
     };
-    const onDown = () => mark();
-    root.addEventListener("pointerdown", onDown, { passive: true });
+    root.addEventListener("pointerdown", mark, { passive: true });
 
     return () => {
-      cancelAnimationFrame(touchRaf);
-      touchQuery.removeEventListener?.("change", syncTouch);
       ro.disconnect();
-      io.disconnect();
-      root.removeEventListener("pointerdown", onDown);
-      window.removeEventListener("deviceorientation", onDeviceOrientation);
+      root.removeEventListener("pointerdown", mark);
     };
-  }, [onDeviceOrientation]);
+  }, []);
 
   const lang = useLang();
   const t = COPY[lang];
-  const hint = tiltOn ? t.hintTilt : isTouch ? t.hintTouch : t.hint;
+  const isTouch =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(pointer: coarse)").matches;
+  const hint = isTouch ? t.hintTouch : t.hint;
   /* Luz interior y cristal = paleta de marca «lime» (verde lima #9fd600 · #c8f24e). */
   const lime = GLASS_CUBE_PALETTES.lime;
 
@@ -1271,21 +1215,6 @@ export function LiquidHero() {
           </p>
         </div>
       </div>
-
-      {/* pill para activar el movimiento por inclinación (solo táctil,
-          tras levantarse la cortina del loader) */}
-      {loaderDone && showPill && !tiltOn && (
-        <button
-          type="button"
-          className="sh-tilt-pill"
-          onClick={enableTilt}
-        >
-          <Smartphone className="size-3.5" strokeWidth={2} />
-          <SpecialText inView speed={18}>
-            {t.tiltPill}
-          </SpecialText>
-        </button>
-      )}
 
       <a
         className="sh-credit"
