@@ -375,7 +375,18 @@ const loadImage = (
     const image = new Image();
     image.crossOrigin = 'anonymous';
     image.decoding = 'async';
-    image.onload = () => resolve(image);
+    /* v1.53: resolve() SOLO cuando la imagen ya está decodificada.
+       Antes el primer drawImage (paintFace) decodificaba 1024×1308 en
+       el propio frame del render: eso era el tirón justo al aparecer
+       la tarjeta. decode() hace ese trabajo antes, fuera del frame. */
+    const done = () => {
+      if (typeof image.decode === 'function') {
+        image.decode().catch(() => undefined).then(() => resolve(image));
+      } else {
+        resolve(image);
+      }
+    };
+    image.onload = done;
     image.onerror = () => resolve(null);
     image.src = url;
   });
@@ -963,7 +974,11 @@ const Lanyard = ({
     const faceWidth = tier === 'low' ? 512 : tier === 'mid' || coarse ? 640 : FACE_WIDTH;
     const bandSamples = tier === 'low' ? 40 : tier === 'mid' ? 52 : SAMPLES;
     const simMaxStep = tier === 'low' ? 1 / 480 : tier === 'mid' ? 1 / 640 : MAX_STEP;
-    const dprCap = tier === 'low' ? 1.1 : tier === 'mid' || coarse ? 1.25 : 1.75;
+    /* v1.53 — el lienzo cubre TODA la sección (a 1440×900 con dpr 1,75
+       son ~2.500×2.700 px de relleno por frame para una tarjeta que
+       ocupa una fracción). 1,5 en escritorio / 1,15 en móvil se ve
+       igual sobre una tarjeta de 340–400 px y deja margen de GPU. */
+    const dprCap = tier === 'low' ? 1 : tier === 'mid' || coarse ? 1.15 : 1.5;
     const anisotropy = Math.min(
       tier === 'low' ? 2 : tier === 'mid' ? 4 : 8,
       renderer.capabilities.getMaxAnisotropy()
@@ -1626,6 +1641,31 @@ const Lanyard = ({
 
     applyRef.current = apply;
     applySize();
+
+    /* v1.53 — calentar la GPU al montar, aún fuera de pantalla.
+       El montaje ya ocurre mucho antes de llegar a la sección (ver
+       autodidact), así que aquí compilamos de una vez los materiales
+       (PMREM + programa PBR del cristal/metal) y subimos las texturas
+       con un primer render oculto. Cuando el usuario llega, cada
+       frame ya sólo dibuja: antes la primera compilación de shaders
+       caía justo en el frame de aparición y se notaba el tirón. */
+    const warm = () => {
+      if (!alive) return;
+      try {
+        renderer.compile(scene, camera);
+        render();
+      } catch {
+        /* si el contexto aún no está listo, el primer frame real lo hará */
+      }
+    };
+    const idleWarm = window as Window & {
+      requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number;
+    };
+    if (typeof idleWarm.requestIdleCallback === "function") {
+      idleWarm.requestIdleCallback(warm, { timeout: 1200 });
+    } else {
+      setTimeout(warm, 300);
+    }
 
     return () => {
       alive = false;

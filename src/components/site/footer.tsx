@@ -2,7 +2,6 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import { useInView } from "framer-motion";
 import {
   ArrowUpRight,
   Check,
@@ -115,22 +114,38 @@ const COPY: Record<Lang, {
    Malla de cuadrados (Squares, React Bits): las celdas se elevan
    hacia el cursor y se tiñen de verde apagado (#39451f sobre base
    #111316, depth 120 — lima desaturado para no comprometer la
-   legibilidad, ajuste de Recovery-3). Montaje perezoso con
-   useInView; encima, un velo oscuro translúcido deja el contenido
-   respirar sobre la malla. */
+   legibilidad, ajuste de Recovery-3). Encima, un velo oscuro
+   translúcido deja el contenido respirar sobre la malla.
+
+   v1.53 — antes se montaba con useInView (amount 0.15): el chunk de
+   three.js empezaba a descargarse justo cuando el bloque entraba en
+   pantalla, así que la malla aparecía tarde y de golpe. Ahora se
+   monta 1.200 px ANTES (IntersectionObserver temprano, sin cargar
+   nada si el visitante no baja) y el velo + el color base del bloque
+   están ahí desde el primer píxel, de modo que no hay hueco oscuro
+   ni salto: la malla simplemente ya está cuando se llega. */
 function FooterSquares() {
   const ref = useRef<HTMLDivElement>(null);
-  const inView = useInView(ref, { once: true, amount: 0.15 });
+  const [near, setNear] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    return observeIntersection(
+      el,
+      (isIntersecting) => {
+        if (isIntersecting) setNear(true);
+      },
+      { rootMargin: "1200px 0px", threshold: 0 }
+    );
+  }, []);
 
   return (
-    <div ref={ref} aria-hidden="true" className="absolute inset-0">
-      {inView && (
-        <>
-          <Squares color="#111316" hoverColor="#39451f" depth={120} />
-          {/* Velo oscuro translúcido — legibilidad sobre la malla */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0a0a0b]/85 via-[#0a0a0b]/55 to-[#0a0a0b]/85" />
-        </>
-      )}
+    <div ref={ref} aria-hidden="true" className="absolute inset-0 bg-[#0d0f10]">
+      {/* Velo estable desde el primer render: sin él el bloque oscuro
+          se veía «vacío» mientras llegaba la malla. */}
+      <div className="absolute inset-0 bg-gradient-to-b from-[#0a0a0b]/85 via-[#0a0a0b]/55 to-[#0a0a0b]/85" />
+      {near && <Squares color="#111316" hoverColor="#39451f" depth={120} />}
     </div>
   );
 }

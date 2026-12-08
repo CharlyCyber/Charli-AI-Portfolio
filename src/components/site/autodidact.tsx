@@ -140,13 +140,14 @@ function useCardCalibration() {
   const [calibration, setCalibration] = useState<CardCalibration | null>(null);
   const [shouldLoadLanyard, setShouldLoadLanyard] = useState(false);
 
-  /* v1.45 — la tarjeta elástica tardaba demasiado y mientras tanto
-     se veía la foto estática: el montaje (chunk de three.js +
-     texturas) solo empezaba a 500 px de la sección. Ahora arranca
-     a 2.500 px O en cuanto el navegador queda en reposo tras la
-     carga inicial, lo que ocurra primero — el Lanyard pausa solo
-     su rAF fuera de pantalla, así que montarlo antes no cuesta
-     animación, solo deja la tarjeta lista al llegar. */
+  /* v1.53 — la tarjeta elástica se hacía esperar: su montaje
+     (chunk de three.js + texturas) sólo arrancaba a 2.500 px o al
+     quedar ocioso el navegador, y aun así compilaba shaders y subía
+     texturas justo al llegar. Ahora arranca antes y, sobre todo, el
+     Lanyard hace su work-up (compilar materiales + primer render) al
+     montar, no en el frame de aparición; la imagen de la cara también
+     se decodifica antes de pintarse. Montarlo antes no cuesta
+     animación: pausa su rAF fuera de pantalla (120 px de margen). */
   useEffect(() => {
     const section = sectionRef.current;
     if (!section || shouldLoadLanyard) return;
@@ -154,11 +155,7 @@ function useCardCalibration() {
     const tier = getDeviceTier();
     const coarse = isCoarsePointer();
     const margin =
-      tier === "low"
-        ? "1400px 0px"
-        : tier === "mid" || coarse
-          ? "2000px 0px"
-          : "2500px 0px";
+      tier === "low" ? "1200px 0px" : tier === "mid" || coarse ? "1600px 0px" : "2000px 0px";
 
     return observeIntersection(
       section,
@@ -171,11 +168,14 @@ function useCardCalibration() {
 
   useEffect(() => {
     if (shouldLoadLanyard) return;
-    /* En móviles o gama baja/media evitamos compilar shaders PBR de
-       Three.js y subir texturas a los 5s mientras el usuario sigue en
-       el Hero WebGL; el margen de 1400–2000 px superior ya la deja
-       lista mucho antes de llegar a «Sobre mí». */
-    if (isCoarsePointer() || getDeviceTier() !== "high") return;
+    /* v1.53 — arranque escalonado:
+       · escritorio: en cuanto el hilo queda ocioso tras la carga, con
+         tope de 6 s (así el chunk, la textura y la compilación de
+         shaders ya están hechos cuando se llega a «Sobre mí»);
+       · móvil / gama baja: no se fuerza nada en segundo plano —no le
+         robamos la GPU al cubo del hero— y basta el margen de 1.200 px,
+         que en un teléfono son varias pantallas de antelación. */
+    if (getDeviceTier() === "low" || isCoarsePointer()) return;
 
     const idleWindow = window as Window & {
       requestIdleCallback?: (
@@ -346,7 +346,7 @@ export function Autodidact() {
               }`}
             >
               <img
-                src="/images/charli-perfil.jpg"
+                src="/images/charli-perfil-card.webp"
                 alt=""
                 loading="lazy"
                 decoding="async"
@@ -483,7 +483,10 @@ export function Autodidact() {
       >
         {shouldLoadLanyard && calibration && (
           <Lanyard
-            frontImage="/images/charli-perfil.jpg"
+            /* v1.53: versión optimizada (720×920 webp, 68 KB) en lugar
+               del original de 1024×1308 (180 KB): mismo encuadre, menos
+               bytes y menos decodificación al pintar la cara. */
+            frontImage="/images/charli-perfil-card.webp"
             backImage="/images/logo-card.webp"
             orientation="portrait"
             finish="glossy"

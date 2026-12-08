@@ -22,7 +22,6 @@
 
 import React, { useRef, useEffect, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import gsap from "gsap";
 import "./hover-img.css";
 
 export interface HoverImgItem {
@@ -82,26 +81,61 @@ export function HoverImg({
     ) as HTMLElement | null;
     if (!projectThumbnail || !projectsContainer) return;
 
-    const projectElements = gsap.utils.toArray(
-      ".hover-img-project",
-      projectsContainer
-    ) as HTMLElement[];
-    const thumbnails = gsap.utils.toArray(
-      ".hover-img-thumbnail",
-      projectThumbnail
-    ) as HTMLElement[];
+    /* v1.53 — sin gsap: esta interacción es seguimiento de cursor y dos
+       transiciones cortas. Se anima en un único rAF con una sola
+       escritura de transform por frame (antes gsap metía la librería
+       entera, ~70 KB gzip, en el bundle inicial del sitio). Mismo
+       recorrido: x/y con ease-out cúbico ~0,4 s, escala por
+       proximidad al «+» y pila de miniaturas al cambiar de fila. */
+    const thumb = projectThumbnail;
+    const projectElements = Array.from(
+      projectsContainer.querySelectorAll<HTMLElement>(".hover-img-project")
+    );
+    const thumbnails = Array.from(
+      thumb.querySelectorAll<HTMLElement>(".hover-img-thumbnail")
+    );
 
-    gsap.set(projectThumbnail, { scale: 0, xPercent: -50, yPercent: -50 });
+    const easeOut = (p: number) => 1 - Math.pow(1 - p, 3);
+    const follow = { x: 0, y: 0, tx: 0, ty: 0 };
+    const scale = { value: 0, target: 0 };
+    let stack = 0;
+    let stackTarget = 0;
 
-    const xTo = gsap.quickTo(projectThumbnail, "x", {
-      duration: 0.4,
-      ease: "power3.out",
-    });
-    const yTo = gsap.quickTo(projectThumbnail, "y", {
-      duration: 0.4,
-      ease: "power3.out",
-    });
+    let frame = 0;
+    let last = 0;
+    const tick = (now: number) => {
+      frame = 0;
+      const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
+      last = now;
+      const k = easeOut(Math.min(1, dt / 0.4));
+      const ks = easeOut(Math.min(1, dt / 0.35));
+      follow.x += (follow.tx - follow.x) * k;
+      follow.y += (follow.ty - follow.y) * k;
+      scale.value += (scale.target - scale.value) * ks;
+      stack += (stackTarget - stack) * ks;
 
+      const settled =
+        Math.abs(follow.tx - follow.x) < 0.2 &&
+        Math.abs(follow.ty - follow.y) < 0.2 &&
+        Math.abs(scale.target - scale.value) < 0.002 &&
+        Math.abs(stackTarget - stack) < 0.002;
+
+      /* mismo transform que hacía gsap: posición + centrado + escala
+         (antes xPercent/yPercent -50 y scale 0→n) */
+      thumb.style.transform = `translate3d(${follow.x.toFixed(1)}px, ${follow.y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${Math.max(0, Math.min(1, scale.value)).toFixed(3)})`;
+      const offset = stack * thumb.offsetHeight;
+      for (let i = 0; i < thumbnails.length; i++) {
+        thumbnails[i].style.transform = `translateY(${-offset}px)`;
+      }
+
+      if (!settled) frame = requestAnimationFrame(tick);
+      else last = 0;
+    };
+    const wake = () => {
+      if (!frame) frame = requestAnimationFrame(tick);
+    };
+
+    let placed = false;
     let lastX = 0;
     let lastY = 0;
     let activeRow: HTMLElement | null = null;
@@ -136,12 +170,8 @@ export function HoverImg({
     };
 
     const showThumbnail = () => {
-      gsap.to(projectThumbnail, {
-        scale: proximityScale(),
-        duration: 0.35,
-        ease: "power2.out",
-        overwrite: "auto",
-      });
+      scale.target = proximityScale();
+      wake();
     };
 
     const handleMouseMove = (e: MouseEvent) => {
@@ -150,8 +180,8 @@ export function HoverImg({
 
       if (isContained && containerRef.current) {
         const rect = containerRef.current.getBoundingClientRect();
-        const halfWidth = projectThumbnail.offsetWidth / 2;
-        const halfHeight = projectThumbnail.offsetHeight / 2;
+        const halfWidth = thumb.offsetWidth / 2;
+        const halfHeight = thumb.offsetHeight / 2;
         const inset = 16;
         x = Math.max(
           halfWidth + inset,
@@ -163,21 +193,24 @@ export function HoverImg({
         );
       }
 
-      xTo(x);
-      yTo(y);
+      follow.tx = x;
+      follow.ty = y;
+      if (!placed) {
+        /* primer movimiento: se coloca sin animar desde la esquina */
+        follow.x = x;
+        follow.y = y;
+        placed = true;
+      }
       /* la imagen se desvanece al acercarse el cursor al «+» */
       if (activeRow) showThumbnail();
+      wake();
     };
 
     const handleMouseLeave = () => {
       activeRow = null;
       actionCenter = null;
-      gsap.to(projectThumbnail, {
-        scale: 0,
-        duration: 0.3,
-        ease: "power2.out",
-        overwrite: "auto",
-      });
+      scale.target = 0;
+      wake();
     };
 
     const onScroll = () => {
@@ -193,14 +226,10 @@ export function HoverImg({
         lastY = e.clientY;
         refreshActionCenter();
         /* pila: la imagen de esta fila pasa a primer plano */
-        gsap.to(thumbnails, {
-          yPercent: -100 * index,
-          duration: 0.4,
-          ease: "power2.out",
-          overwrite: "auto",
-        });
+        stackTarget = index;
         /* escala según proximidad (0 si la fila está abierta) */
         showThumbnail();
+        wake();
       };
       project.addEventListener("mouseenter", handleMouseEnter);
       cleanups.push(() =>
@@ -215,6 +244,7 @@ export function HoverImg({
       projectsContainer.removeEventListener("mousemove", handleMouseMove);
       projectsContainer.removeEventListener("mouseleave", handleMouseLeave);
       window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
     });
 
     return () => cleanups.forEach((fn) => fn());
@@ -251,11 +281,14 @@ export function HoverImg({
         <div
           className="hover-img-thumbnail-wrapper"
           ref={thumbnailRef}
-          style={
-            isContained
+          style={{
+            /* oculta de entrada con escala 0 (antes lo fijaba gsap en el
+               efecto); la animación propia la revela igual */
+            transform: "translate(-50%, -50%) scale(0)",
+            ...(isContained
               ? ({ position: "absolute" } as CSSProperties)
-              : undefined
-          }
+              : null),
+          }}
         >
           {items.map((item, index) => (
             <div className="hover-img-thumbnail" key={index}>

@@ -16,8 +16,8 @@
    ──────────────────────────────────────────────────────────────── */
 
 import { useEffect, useRef, useState } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import type gsapType from "gsap";
+import type { ScrollTrigger as ScrollTriggerType } from "gsap/ScrollTrigger";
 import { motion } from "framer-motion";
 import {
   ArrowUpRight,
@@ -31,8 +31,29 @@ import { LazyVideo } from "@/components/ui/lazy-video";
 import HeroText from "@/components/ui/hero-shutter-text";
 import { useCopy, useLang, type Lang } from "@/lib/i18n";
 
-gsap.registerPlugin(ScrollTrigger);
-ScrollTrigger.config({ ignoreMobileResize: true });
+/* v1.53 — gsap + ScrollTrigger entran por import() DINÁMICO dentro del
+   efecto: pesan ~100 KB (gzip) y sólo los usa el stack de tarjetas de
+   «Proyectos». Antes viajaban en el bundle inicial y retrasaban la
+   hidratación de todo el sitio (incluida la tarjeta del «Sobre mí»).
+   Se cargan la primera vez que el stack se monta y quedan cacheados. */
+let gsapRuntime: {
+  gsap: typeof gsapType;
+  ScrollTrigger: typeof ScrollTriggerType;
+} | null = null;
+
+const loadGsap = async () => {
+  if (gsapRuntime) return gsapRuntime;
+  const [gsapMod, stMod] = await Promise.all([
+    import("gsap"),
+    import("gsap/ScrollTrigger"),
+  ]);
+  const gsap = (gsapMod.default ?? gsapMod) as typeof gsapType;
+  const ScrollTrigger = stMod.ScrollTrigger as typeof ScrollTriggerType;
+  gsap.registerPlugin(ScrollTrigger);
+  ScrollTrigger.config({ ignoreMobileResize: true });
+  gsapRuntime = { gsap, ScrollTrigger };
+  return gsapRuntime;
+};
 
 type WorkLink = {
   label: string;
@@ -332,21 +353,41 @@ function StickyWorks({ works }: { works: Work[] }) {
     const cards = cardRefs.current;
     if (!container || !sticky || !cards[0]) return;
 
-    const ctx = gsap.context(() => {
+    let disposed = false;
+    let release: (() => void) | null = null;
+    void loadGsap().then(({ gsap, ScrollTrigger }) => {
+      if (disposed) return;
+      release = buildStack(gsap, ScrollTrigger);
+    });
+    return () => {
+      disposed = true;
+      release?.();
+    };
+
+    function buildStack(
+      gsap: typeof gsapType,
+      ScrollTrigger: typeof ScrollTriggerType,
+    ): () => void {
+      /* narrowing perdido al entrar en la función anidada */
+      const rootEl = container;
+      const stickyEl = sticky;
+      const cardEls = cards;
+      if (!rootEl || !stickyEl) return () => {};
+      const ctx = gsap.context(() => {
       /* estado inicial: la primera tarjeta visible, las demás
          apiladas por debajo (desplazadas al 100% de su altura) */
-      gsap.set(cards[0], { y: "0%", scale: 1, rotation: 0 });
-      for (let i = 1; i < cards.length; i++) {
-        if (cards[i]) {
-          gsap.set(cards[i], { y: "100%", scale: 1, rotation: 0 });
+      gsap.set(cardEls[0], { y: "0%", scale: 1, rotation: 0 });
+      for (let i = 1; i < cardEls.length; i++) {
+        if (cardEls[i]) {
+          gsap.set(cardEls[i], { y: "100%", scale: 1, rotation: 0 });
         }
       }
 
       const timeline = gsap.timeline({
         scrollTrigger: {
-          trigger: sticky,
+          trigger: stickyEl,
           start: "top top",
-          end: () => `+=${window.innerHeight * (cards.length - 1)}`,
+          end: () => `+=${window.innerHeight * (cardEls.length - 1)}`,
           pin: true,
           scrub: 0.5,
           pinSpacing: true,
@@ -356,9 +397,9 @@ function StickyWorks({ works }: { works: Work[] }) {
 
       /* en cada transición: la tarjeta actual se encoge y rota
          mientras la siguiente sube desde abajo */
-      for (let i = 0; i < cards.length - 1; i++) {
-        const current = cards[i];
-        const next = cards[i + 1];
+      for (let i = 0; i < cardEls.length - 1; i++) {
+        const current = cardEls[i];
+        const next = cardEls[i + 1];
         if (!current || !next) continue;
 
         timeline.to(
@@ -368,9 +409,9 @@ function StickyWorks({ works }: { works: Work[] }) {
         );
         timeline.to(next, { y: "0%", duration: 1, ease: "none" }, i);
       }
-    }, container);
+    }, rootEl);
 
-    /* sincronía con el Lenis global del sitio */
+      /* sincronía con el Lenis global del sitio */
     const lenis = (
       window as unknown as {
         __lenis?: {
@@ -383,10 +424,10 @@ function StickyWorks({ works }: { works: Work[] }) {
     lenis?.on("scroll", onLenisScroll);
 
     /* recalcular al cambiar el ANCHO real (no con la barra de URL móvil) */
-    let lastWidth = container.clientWidth;
+    let lastWidth = rootEl.clientWidth;
     let resizeTimer: ReturnType<typeof setTimeout> | undefined;
     const onResize = () => {
-      const nextWidth = container.clientWidth;
+      const nextWidth = rootEl.clientWidth;
       if (Math.abs(nextWidth - lastWidth) < 2) return;
       lastWidth = nextWidth;
       if (resizeTimer !== undefined) clearTimeout(resizeTimer);
@@ -394,16 +435,17 @@ function StickyWorks({ works }: { works: Work[] }) {
     };
     const onWindowLoad = () => ScrollTrigger.refresh();
     const resizeObserver = new ResizeObserver(onResize);
-    resizeObserver.observe(container);
+    resizeObserver.observe(rootEl);
     window.addEventListener("load", onWindowLoad, { once: true });
 
-    return () => {
-      if (resizeTimer !== undefined) clearTimeout(resizeTimer);
-      lenis?.off("scroll", onLenisScroll);
-      window.removeEventListener("load", onWindowLoad);
-      resizeObserver.disconnect();
-      ctx.revert();
-    };
+      return () => {
+        if (resizeTimer !== undefined) clearTimeout(resizeTimer);
+        lenis?.off("scroll", onLenisScroll);
+        window.removeEventListener("load", onWindowLoad);
+        resizeObserver.disconnect();
+        ctx.revert();
+      };
+    }
   }, []);
 
   return (
