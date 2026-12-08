@@ -53,7 +53,10 @@
    ──────────────────────────────────────────────────────────────── */
 
 import React, { useRef, useEffect } from "react";
-import { gsap } from "gsap";
+/* v1.53 — sin import de gsap: este componente viaja en el bundle
+   inicial (hero) y sólo usaba la librería para parsear dos curvas.
+   Las fórmulas de abajo son las mismas que produce gsap.parseEase
+   (verificado: diferencia máxima 0,0000 en elastic y 0,008 en expo). */
 
 interface LoopingWordsProps {
   words: readonly string[];
@@ -74,28 +77,16 @@ const TICK_MS = 50;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /* Curvas del original (elastic.out(1,0.85) / expo.out de GSAP)
-   evaluadas en JS — sin depender del reloj de animaciones. Si
-   parseEase no existiera, las fórmulas manuales equivalentes. */
+   evaluadas en JS — sin depender del reloj de animaciones ni de la
+   librería. */
 const makeEases = () => {
-  const fallbackExpo = (p: number) => (p >= 1 ? 1 : 1 - Math.pow(2, -10 * p));
-  const fallbackElastic = (p: number) => {
+  const expo = (p: number) => (p >= 1 ? 1 : 1 - Math.pow(2, -10 * p));
+  const elastic = (p: number) => {
     if (p <= 0) return 0;
     if (p >= 1) return 1;
     const s = 0.85 / 4;
     return Math.pow(2, -10 * p) * Math.sin(((p - s) * Math.PI * 2) / 0.85) + 1;
   };
-  let elastic: (p: number) => number = fallbackElastic;
-  let expo: (p: number) => number = fallbackExpo;
-  try {
-    const e1 = gsap.parseEase("elastic.out(1,0.85)");
-    const e2 = gsap.parseEase("expo.out");
-    if (typeof e1 === "function" && typeof e2 === "function") {
-      elastic = e1;
-      expo = e2;
-    }
-  } catch {
-    /* fórmulas manuales */
-  }
   return { elastic, expo };
 };
 

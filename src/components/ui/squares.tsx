@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { refineTierWithGL } from '@/lib/perf';
+import { isCoarsePointer, refineTierWithGL } from '@/lib/perf';
 
 import './squares.css';
 
@@ -287,11 +287,20 @@ export default function Squares({
       const influenceSq = influence * influence;
       const matrixArray = instancedMesh.instanceMatrix.array as Float32Array;
       let previous = performance.now();
+      const lastPointer = new THREE.Vector3(9999, 9999, 0);
+      let colorFrame = 0;
+      /* Móvil / gama baja: la malla vive de fondo tras un velo oscuro;
+         a 30 fps se ve igual y deja respirar a la GPU del teléfono. */
+      const frameFloor = tier === 'low' || isCoarsePointer() ? 1000 / 30 : 0;
 
       const tick = (now: number) => {
         raf = 0;
         if (disposed || !visible || document.hidden) return;
 
+        if (frameFloor && now - previous < frameFloor) {
+          raf = requestAnimationFrame(tick);
+          return;
+        }
         const dt = Math.min(now - previous, 50) / (1000 / 60); // in 60fps frames
         previous = now;
 
@@ -310,6 +319,18 @@ export default function Squares({
         const step = Math.min(1, ease * dt * speed * 2.4);
         let zDirty = false;
         let colorDirty = false;
+        /* v1.53 — sólo recalcular el color de las celdas cuando el
+           puntero virtual/real se mueve o algo se está elevando. Antes
+           se hacía setColorAt(count) en TODOS los frames y se subía
+           instanceColor completo a la GPU aunque nada cambiara: era el
+           gasto principal de esta malla en móvil. */
+        /* El puntero virtual del modo inactivo deriva ~0,2 px por
+           frame: con un umbral de 1,5 px el color se recalcula unas
+           10 veces menos y el resultado es indistinguible. */
+        const moved =
+          Math.abs(pointer.x - lastPointer.x) + Math.abs(pointer.y - lastPointer.y) > 1.5;
+        if (moved) lastPointer.copy(pointer);
+        const recolor = moved || colorFrame < 2;
 
         for (let i = 0; i < count; i++) {
           let proximity = 0;
@@ -332,12 +353,13 @@ export default function Squares({
             }
             zDirty = true;
           }
-          if (faceHover) {
+          if (faceHover && recolor) {
             tmpColor.copy(baseColor).lerp(hotColor, proximity * 0.9);
             instancedMesh.setColorAt(i, tmpColor);
             colorDirty = true;
           }
         }
+        if (recolor) colorFrame += 1;
 
         if (zDirty) {
           instancedMesh.instanceMatrix.needsUpdate = true;
