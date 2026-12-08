@@ -11,12 +11,13 @@
    (DeviceOrientation + permiso iOS).
    ──────────────────────────────────────────────────────────────── */
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Smartphone } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import { FlipGroup, FlipText, flipWords } from "@/components/ui/flip-links";
 import { LoopingWords } from "@/components/ui/looping-words-with-gsap";
 import { SpecialText } from "@/components/ui/special-text";
 import { isCoarsePointer, refineTierWithGL } from "@/lib/perf";
+import { GlassCube, GLASS_CUBE_PALETTES } from "@/components/ui/glass-cube";
 import { useLoaderState } from "./loader-store";
 import { LangSwitch } from "./lang-switch";
 import { useLang, type Lang } from "@/lib/i18n";
@@ -53,8 +54,6 @@ const COPY: Record<Lang, {
   asyncNote: string;
   hint: string;
   hintTouch: string;
-  hintTilt: string;
-  tiltPill: string;
   credit: string;
   sectionLabel: string;
 }> = {
@@ -74,10 +73,8 @@ const COPY: Record<Lang, {
     primaryCta: "Enviar brief",
     secondaryCta: "Ver proyectos",
     asyncNote: "100 % asíncrono · Cero reuniones · Prototipo vivo en 48 h",
-    hint: "Mueve el cursor sobre la forma",
-    hintTouch: "Toca la forma",
-    hintTilt: "Inclina el móvil para agitar la forma",
-    tiltPill: "Activar movimiento",
+    hint: "Arrastra para girar el cubo",
+    hintTouch: "Arrastra para girar el cubo",
     credit: "motion según guglielmogiannattasio.it",
     sectionLabel: "CHARLI AI — presentación",
   },
@@ -97,10 +94,8 @@ const COPY: Record<Lang, {
     primaryCta: "Send your brief",
     secondaryCta: "View projects",
     asyncNote: "100% async · Zero meetings · Live prototype in 48 h",
-    hint: "Move your cursor over the shape",
-    hintTouch: "Tap the shape",
-    hintTilt: "Tilt your phone to shake the shape",
-    tiltPill: "Enable motion",
+    hint: "Drag to orbit the cube",
+    hintTouch: "Drag to orbit the cube",
     credit: "motion by guglielmogiannattasio.it",
     sectionLabel: "CHARLI AI — introduction",
   },
@@ -1072,232 +1067,67 @@ function computeRect(
 
 export function LiquidHero() {
   const rootRef = useRef<HTMLElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const imgRef = useRef<HTMLImageElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
-  const engineRef = useRef<LiquidEngine | null>(null);
-  const tiltBase = useRef<{ gamma: number; beta: number } | null>(null);
-  const tiltOnRef = useRef(false);
-  const heroVisibleRef = useRef(true);
-  const heroSizeRef = useRef<{ width: number; height: number }>({ width: 1, height: 1 });
   const touchedRef = useRef(false);
 
-  const [glOn, setGlOn] = useState(false);
+  /* v1.52 (prueba) — la escultura de partículas se sustituye por el
+     cubo de cristal (WebGL2, `components/ui/glass-cube`), a sangre
+     sobre el hero. El motor de partículas (LiquidEngine, más abajo)
+     permanece sin tocar para poder volver atrás sin restaurar nada.
+     v1.53: fuera la píldora «Activar movimiento» y la inclinación del
+     móvil (eran de la escultura); el cubo ya se mueve e interactúa
+     solo con arrastre. */
   const [touched, setTouched] = useState(false);
-  const [tiltOn, setTiltOn] = useState(false);
-  const [isTouch, setIsTouch] = useState(false);
-  /* En táctil la píldora «Activar movimiento» está disponible desde
-     el principio (ya no hay que tocar primero): vive en la posición
-     fijada del antiguo botón «Descargar código» (abajo a la derecha).
-     Hasta que el loader termina, la cortina la tapa igualmente. */
-  const [showPill, setShowPill] = useState(false);
 
   /* el bucle del titular arranca al levantarse la cortina del loader */
   const { done: loaderDone } = useLoaderState();
 
-  /* ── tilt: inclinar el móvil mueve el punto de interacción ── */
-  const onDeviceOrientation = useCallback((e: DeviceOrientationEvent) => {
-    if (!heroVisibleRef.current || document.hidden) return;
-    if (e.gamma == null && e.beta == null) return;
-    if (!tiltBase.current) tiltBase.current = { gamma: e.gamma ?? 0, beta: e.beta ?? 0 };
-    const { width, height } = heroSizeRef.current;
-    if (width <= 1 || height <= 1) return;
-    const x = clamp(((e.gamma ?? 0) - tiltBase.current.gamma) / 30, -1, 1);
-    const y = clamp(((e.beta ?? 0) - tiltBase.current.beta) / 30, -1, 1);
-    const px = width * (0.5 + x * 0.42);
-    const py = height * (0.5 - y * 0.42);
-    engineRef.current?.pointer("move", px, py, true);
-    if (!touchedRef.current) {
-      touchedRef.current = true;
-      setTouched(true);
-    }
-  }, []);
-
-  const enableTilt = useCallback(async () => {
-    const DOE = window.DeviceOrientationEvent as
-      (typeof DeviceOrientationEvent & { requestPermission?: () => Promise<string> }) | undefined;
-    if (DOE && typeof DOE.requestPermission === "function") {
-      try {
-        const res = await DOE.requestPermission();
-        if (res !== "granted") return;
-      } catch { return; }
-    }
-    window.addEventListener("deviceorientation", onDeviceOrientation);
-    tiltBase.current = null;
-    tiltOnRef.current = true;
-    setTiltOn(true);
-    setShowPill(false);
-  }, [onDeviceOrientation]);
-
   useEffect(() => {
-    const root = rootRef.current, canvas = canvasRef.current, img = imgRef.current;
-    if (!root || !canvas || !img) return;
+    const root = rootRef.current;
+    if (!root) return;
 
-    const rmQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const touchQuery = window.matchMedia("(pointer: coarse)");
-    const syncTouch = () => {
-      setIsTouch(touchQuery.matches);
-      if (!touchQuery.matches) setShowPill(false);
-      else if (!tiltOnRef.current) setShowPill(true);
-    };
-    /* sin setState síncrono dentro del efecto */
-    const touchRaf = requestAnimationFrame(syncTouch);
-    touchQuery.addEventListener?.("change", syncTouch);
-
-    let engine: LiquidEngine | null = null;
-    const fail = () => setGlOn(false);
-    try {
-      engine = new LiquidEngine(canvas, {
-        reducedMotion: rmQuery.matches,
-        interactive: true,
-        intro: !rmQuery.matches,
-        /* como el default del original: la escultura vive como
-           partículas líquidas grandes al centro, con deriva ambiente */
-        ambient: true,
-        restStyle: "particles",
-      }, fail);
-      engineRef.current = engine;
-    } catch { fail(); return; }
-
-    /* imagen — SIEMPRE la desktop (horizontal): la variante vertical
-       era la «inclinada» que se veía mal en móvil (Recovery-1) */
-    const pickSrc = () => CONFIG.images.desktop;
-    let curSrc = "";
-    const loadImage = (src: string) => {
-      if (src === curSrc) return;
-      curSrc = src;
-      const im = new Image();
-      im.crossOrigin = "anonymous";
-      im.onload = () => {
-        img.src = src;
-        try { engineRef.current?.setImage(im); setGlOn(true); }
-        catch { fail(); }
-        /* cuando el <img> de fallback ya conoce su tamaño natural,
-           se recalcula el layout (aspect correcto desktop/móvil) */
-        const relayout = () => layout();
-        if (typeof img.decode === "function") img.decode().then(relayout).catch(relayout);
-        else img.onload = relayout;
-      };
-      im.onerror = fail;
-      im.src = src;
-    };
-    loadImage(pickSrc());
-
-    /* layout: rect de la escultura + tamaño del canvas */
-    const layout = () => {
-      loadImage(pickSrc());
-      const r = root.getBoundingClientRect();
-      heroSizeRef.current = { width: r.width, height: r.height };
-      const stage = root.querySelector<HTMLElement>(".sh-stage");
-      const im = imgRef.current;
-      const aspect = im && im.naturalWidth ? im.naturalWidth / im.naturalHeight : 2.5;
-      /* como el default del original: la escultura se dimensiona y
-         centra sobre el viewport completo del hero — grande, al
-         centro, con el texto superpuesto. La caja se pasa en
-         coordenadas locales al root (independientes del scroll) */
-      const rect = computeRect(
-        r.width, r.height, aspect,
-        { top: 0, bottom: r.height },
-        { scale: 1, mobileScale: 1, x: 0, y: 0 },
-      );
-      engineRef.current?.resize(r.width, r.height, rect);
-      /* el fallback img se posiciona sobre el rect de la escultura */
-      if (im && stage) {
-        im.style.left = `${rect.x}px`;
-        im.style.top = `${rect.y}px`;
-        im.style.width = `${rect.w}px`;
-        im.style.height = `${rect.h}px`;
-        /* Fix-CLS: revelar el fallback solo tras su primer posicionamiento */
-        im.dataset.sized = "1";
-      }
-      /* hint centrado sobre la escultura */
+    /* el aviso se centra sobre el cubo (tercio superior del hero) */
+    const place = () => {
       const hint = root.querySelector<HTMLElement>(".sh-hint");
-      if (hint) {
-        hint.style.left = `${rect.x + rect.w / 2}px`;
-        hint.style.top = `${rect.y - 26}px`;
-        hint.dataset.positioned = "1";
-      }
+      if (!hint) return;
+      hint.style.left = "50%";
+      hint.style.top = "22%";
+      hint.dataset.positioned = "1";
     };
-    layout();
-
-    const ro = new ResizeObserver(layout);
+    place();
+    const ro = new ResizeObserver(place);
     ro.observe(root);
-    if (backdropRef.current) ro.observe(backdropRef.current);
 
-    const io = new IntersectionObserver((entries) => {
-      for (const en of entries) {
-        heroVisibleRef.current = en.isIntersecting;
-        engineRef.current?.setVisible(en.isIntersecting && !document.hidden);
-      }
-    });
-    io.observe(root);
-    const onVis = () =>
-      engineRef.current?.setVisible(heroVisibleRef.current && !document.hidden);
-    document.addEventListener("visibilitychange", onVis);
-
-    const onMq = () => engineRef.current?.setOptions({ reducedMotion: rmQuery.matches });
-    rmQuery.addEventListener?.("change", onMq);
-
-    /* puntero */
-    const pos = (e: PointerEvent): [number, number] => {
-      const b = root.getBoundingClientRect();
-      return [e.clientX - b.left, e.clientY - b.top];
-    };
+    /* el aviso desaparece al primer toque/arrastre sobre el cubo */
     const mark = () => {
       if (!touchedRef.current) {
         touchedRef.current = true;
         setTouched(true);
       }
     };
-    const onMove = (e: PointerEvent) => {
-      const [x, y] = pos(e);
-      const isTouch = e.pointerType === "touch";
-      if (isTouch && e.buttons === 0 && e.pressure === 0) return;
-      engineRef.current?.pointer("move", x, y, isTouch);
-      mark();
-    };
-    const onDown = (e: PointerEvent) => {
-      const [x, y] = pos(e);
-      engineRef.current?.pointer("down", x, y, e.pointerType === "touch");
-      mark();
-      /* pill de tilt solo en táctil, si aún no está activo */
-      if (e.pointerType === "touch" && !tiltOnRef.current) setShowPill(true);
-    };
-    const onUp = (e: PointerEvent) =>
-      engineRef.current?.pointer("up", 0, 0, e.pointerType === "touch");
-    const onLeave = () => engineRef.current?.pointer("leave", 0, 0, false);
-
-    root.addEventListener("pointermove", onMove, { passive: true });
-    root.addEventListener("pointerdown", onDown, { passive: true });
-    root.addEventListener("pointerup", onUp, { passive: true });
-    root.addEventListener("pointerleave", onLeave, { passive: true });
+    root.addEventListener("pointerdown", mark, { passive: true });
 
     return () => {
-      cancelAnimationFrame(touchRaf);
-      touchQuery.removeEventListener?.("change", syncTouch);
-      ro.disconnect(); io.disconnect();
-      document.removeEventListener("visibilitychange", onVis);
-      rmQuery.removeEventListener?.("change", onMq);
-      root.removeEventListener("pointermove", onMove);
-      root.removeEventListener("pointerdown", onDown);
-      root.removeEventListener("pointerup", onUp);
-      root.removeEventListener("pointerleave", onLeave);
-      window.removeEventListener("deviceorientation", onDeviceOrientation);
-      engine?.destroy();
-      engineRef.current = null;
+      ro.disconnect();
+      root.removeEventListener("pointerdown", mark);
     };
-  }, [onDeviceOrientation]);
+  }, []);
 
   const lang = useLang();
   const t = COPY[lang];
-  const hint = tiltOn ? t.hintTilt : isTouch ? t.hintTouch : t.hint;
+  const isTouch =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(pointer: coarse)").matches;
+  const hint = isTouch ? t.hintTouch : t.hint;
+  /* Luz interior y cristal = paleta de marca «lime» (verde lima #9fd600 · #c8f24e). */
+  const lime = GLASS_CUBE_PALETTES.lime;
 
   return (
     <section
       ref={rootRef as React.RefObject<HTMLElement>}
       id="inicio"
       className="sh-root"
-      data-gl={glOn ? "on" : "off"}
+      data-gl="on"
       data-touched={touched ? "1" : "0"}
       style={{
         "--sh-bg": CONFIG.bg,
@@ -1315,10 +1145,23 @@ export function LiquidHero() {
         <FlipText text={CONFIG.backdrop} />
       </div>
 
-      {/* lienzo WebGL + fallback */}
-      <div className="sh-stage" aria-hidden="true">
-        <canvas ref={canvasRef} className="sh-canvas" />
-        <img ref={imgRef} className="sh-fallback" src={CONFIG.images.desktop} alt="" draggable={false} />
+      {/* lienzo WebGL — el cubo de cristal a sangre, con la sala
+          «paper» (beige del sitio) para que se funda con el fondo */}
+      <div className="sh-stage" data-cube="" aria-hidden="true">
+        <GlassCube
+          palette="lime"
+          lightColors={[...lime.light]}
+          glassColor={lime.glass}
+          theme="light"
+          room="paper"
+          framing={1.45}
+          glow={1.72}
+          clarity={0.52}
+          shadow={1}
+          wheelZoom={false}
+          aria-label="Cubo de cristal iluminado desde dentro con la paleta de CHARLI AI"
+          style={{ background: CONFIG.bg }}
+        />
       </div>
 
       <span className="sh-spacer" />
@@ -1372,21 +1215,6 @@ export function LiquidHero() {
           </p>
         </div>
       </div>
-
-      {/* pill para activar el movimiento por inclinación (solo táctil,
-          tras levantarse la cortina del loader) */}
-      {loaderDone && showPill && !tiltOn && (
-        <button
-          type="button"
-          className="sh-tilt-pill"
-          onClick={enableTilt}
-        >
-          <Smartphone className="size-3.5" strokeWidth={2} />
-          <SpecialText inView speed={18}>
-            {t.tiltPill}
-          </SpecialText>
-        </button>
-      )}
 
       <a
         className="sh-credit"
