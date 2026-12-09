@@ -49,6 +49,10 @@ export interface GlassCubeProps extends Omit<React.HTMLAttributes<HTMLDivElement
   shadowTint?: number
   /** The camera flies around and the halves turn. With reduced motion everything stays still. Default true. */
   autoplay?: boolean
+  /** Respeta `prefers-reduced-motion` (por defecto sí). El hero lo apaga:
+      su cubo ES el contenido, y con la preferencia activa se quedaba
+      congelado sin ninguna otra señal de movimiento en la página. */
+  honourReducedMotion?: boolean
   /** Drag, pinch, arrow keys, + / − and Home move the camera. Default true. */
   interactive?: boolean
   /** The mouse wheel zooms. Set false when the cube sits in a scrolling page. Default true. */
@@ -1082,6 +1086,7 @@ export function GlassCube({
   shadow = 1,
   shadowTint = 0.8,
   autoplay = true,
+  honourReducedMotion = true,
   interactive = true,
   wheelZoom = true,
   theme = "light",
@@ -1142,7 +1147,14 @@ export function GlassCube({
     rendererRef.current = renderer
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)")
-    const still = () => reduced.matches || !options.current.autoplay
+    /* v1.54: en el hero el bucle no se detiene por «movimiento reducido»
+       (era el motivo de que el cubo se viera estático en escritorio:
+       esa preferencia viene activada por el sistema en bastantes
+       equipos). Sí se detiene si la pestaña está oculta o fuera de
+       pantalla, y sigue apagándose con prefers-reduced-motion en
+       cualquier otro uso del componente. */
+    const still = () =>
+      (honourReducedMotion && reduced.matches) || !options.current.autoplay
     const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))
     const clampPitch = (v: number) => clamp(v, -0.6, 0.025)
     const clampDistance = (v: number) => clamp(v, HERO.distance, FAR)

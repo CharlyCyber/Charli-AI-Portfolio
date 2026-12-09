@@ -52,8 +52,6 @@ const COPY: Record<Lang, {
   primaryCta: string;
   secondaryCta: string;
   asyncNote: string;
-  hint: string;
-  hintTouch: string;
   credit: string;
   sectionLabel: string;
 }> = {
@@ -73,8 +71,6 @@ const COPY: Record<Lang, {
     primaryCta: "Enviar brief",
     secondaryCta: "Ver proyectos",
     asyncNote: "100 % asíncrono · Cero reuniones · Prototipo vivo en 48 h",
-    hint: "El cubo gira y se acerca solo",
-    hintTouch: "El cubo gira y se acerca solo",
     credit: "motion según guglielmogiannattasio.it",
     sectionLabel: "CHARLI AI — presentación",
   },
@@ -94,8 +90,6 @@ const COPY: Record<Lang, {
     primaryCta: "Send your brief",
     secondaryCta: "View projects",
     asyncNote: "100% async · Zero meetings · Live prototype in 48 h",
-    hint: "The cube turns and drifts on its own",
-    hintTouch: "The cube turns and drifts on its own",
     credit: "motion by guglielmogiannattasio.it",
     sectionLabel: "CHARLI AI — introduction",
   },
@@ -1081,30 +1075,8 @@ export function LiquidHero() {
   /* el bucle del titular arranca al levantarse la cortina del loader */
   const { done: loaderDone } = useLoaderState();
 
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root) return;
-
-    /* el aviso se centra sobre el cubo (tercio superior del hero) */
-    const place = () => {
-      const hint = root.querySelector<HTMLElement>(".sh-hint");
-      if (!hint) return;
-      hint.style.left = "50%";
-      hint.style.top = "22%";
-      hint.dataset.positioned = "1";
-    };
-    place();
-    const ro = new ResizeObserver(place);
-    ro.observe(root);
-    return () => ro.disconnect();
-  }, []);
-
   const lang = useLang();
   const t = COPY[lang];
-  const isTouch =
-    typeof window !== "undefined" &&
-    window.matchMedia?.("(pointer: coarse)").matches;
-  const hint = isTouch ? t.hintTouch : t.hint;
   /* Luz interior y cristal = paleta de marca «lime» (verde lima #9fd600 · #c8f24e). */
   const lime = GLASS_CUBE_PALETTES.lime;
 
@@ -1149,6 +1121,10 @@ export function LiquidHero() {
           shadow={1}
           /* solo bucle: sin arrastrar, sin rueda, sin teclado */
           interactive={false}
+          /* el cubo ES el contenido del hero: su bucle no se apaga con
+             la preferencia de movimiento reducido (en escritorio venía
+             activada y el cubo se quedaba quieto) */
+          honourReducedMotion={false}
           wheelZoom={false}
           aria-label="Cubo de cristal iluminado desde dentro con la paleta de CHARLI AI"
           style={{ background: CONFIG.bg }}
@@ -1156,13 +1132,6 @@ export function LiquidHero() {
       </div>
 
       <span className="sh-spacer" />
-
-      {/* hint sobre la escultura */}
-      <span className="sh-hint" aria-hidden="true">
-        <SpecialText active={loaderDone} speed={13}>
-          {hint}
-        </SpecialText>
-      </span>
 
       {/* contenido editorial */}
       <div className="sh-content">
