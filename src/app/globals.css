@@ -166,22 +166,7 @@
   font-size: clamp(10rem, 38cqw, 52rem);
   color: color-mix(in srgb, var(--sh-fg) 5%, transparent);
 }
-.sh-hint {
-  position: absolute; z-index: 1;
-  transform: translate(-50%, 0);
-  display: flex; align-items: center; gap: 10px; white-space: nowrap;
-  font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
-  opacity: 0; pointer-events: none; transition: opacity 0.8s ease;
-}
-.sh-hint[data-positioned="1"] { opacity: 0.5; }
-.sh-hint::before {
-  content: ""; width: 6px; height: 6px; border-radius: 50%;
-  background: currentColor; animation: sh-pulse 2.4s ease-in-out infinite;
-}
-@keyframes sh-pulse {
-  0%, 100% { transform: scale(0.6); opacity: 0.45; }
-  50% { transform: scale(1); opacity: 1; }
-}
+/* v1.54 — sin aviso sobre el cubo (ya no hay interacción). */
 .sh-spacer { flex: 1 1 auto; min-height: 0; }
 .sh-content {
   position: relative; z-index: 2;
@@ -276,9 +261,6 @@
   .sh-h1 { font-size: clamp(40px, min(9.5cqw, 9cqh), 96px); }
 }
 @container (max-width: 639px) {
-  /* El hint «Toca la forma» se reserva para escritorio; en móvil
-     distrae del hero y no aporta interacción necesaria. */
-  .sh-hint { display: none !important; }
   .sh-h1 { font-size: clamp(34px, min(11.5cqw, 7.2cqh), 60px); line-height: 0.94; }
   .sh-body { font-size: 15px; margin-bottom: 20px; }
   .sh-eyebrow { font-size: 11px; }
@@ -305,7 +287,6 @@
   .sh-credit { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sh-hint::before { animation: none; }
   .sh-canvas, .sh-fallback, .sh-btn, .sh-btn svg, .sh-txt svg { transition: none; }
 }
 
