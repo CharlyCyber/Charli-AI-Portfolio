@@ -1154,7 +1154,11 @@ export function LiquidHero() {
           glassColor={lime.glass}
           theme="light"
           room="paper"
-          framing={1.45}
+          /* el encuadre solo actúa de 0,55 de aspecto en adelante: el móvil
+             (0,46) queda exactamente como estaba y en escritorio el cubo se
+             ve algo más grande (antes 1,45: el lienzo va sobrado de ancho y
+             el cubo ocupaba solo el 26 % del ancho frente al 58 % del móvil) */
+          framing={1.16}
           glow={1.72}
           clarity={0.52}
           shadow={1}

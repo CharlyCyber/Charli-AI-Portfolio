@@ -848,8 +848,12 @@ function createRenderer(canvas: HTMLCanvasElement) {
     const width = Math.max(1, canvas.clientWidth)
     const height = Math.max(1, canvas.clientHeight)
     const aspectNow = width / height
-    // a portrait screen is already framed wide: the extra room shows up mostly in landscape
-    roomFraming = 1 + (framing - 1) * Math.min(1, Math.max(0, (aspectNow - 0.8) / 0.8))
+    // Un encuadre > 1 aleja la cámara del «cuadrado que llena el alto». En vertical la
+    // pantalla ya va sobrada de ancho, así que solo se aplicaba de 0,8 de aspecto en
+    // adelante — de ahí que en escritorio el cubo saliera MENOR que en el móvil.
+    // Ahora el efecto es pleno a partir de 1,0 de aspecto: móvil (0,46) queda igual,
+    // escritorio recibe el encuadre completo.
+    roomFraming = 1 + (framing - 1) * Math.min(1, Math.max(0, (aspectNow - 0.55) / 0.45))
     const scale = Math.min(window.devicePixelRatio || 1, Math.sqrt(PIXEL_BUDGET / (width * height))) * quality
     const w = Math.max(1, Math.floor(width * scale))
     const h = Math.max(1, Math.floor(height * scale))
@@ -1260,7 +1264,15 @@ export function GlassCube({
         const k = 1 - Math.exp(-delta * 1.8 * w)
         target.yaw += 0.35 * w * delta
         target.pitch += (-0.27 + 0.14 * Math.sin(flightClock * 0.62 - 0.216) - target.pitch) * k
-        target.distance += (15 + 5 * Math.sin(flightClock * 0.48 - Math.PI / 2) - target.distance) * k
+        /* El vuelo aleja la cámara (hasta ~20) y la vuelve a acercar: ese vaivén es
+           el bucle. En un lienzo vertical, el cubo ocupa más de media pantalla y se
+           lee perfecto; en uno apaisado ya viene pequeño, así que se aleja un poco
+           menos para que el bucle se vea igual de vivo (móvil: factor 1, intacto). */
+        const aspectNow = (root.clientWidth || 1) / (root.clientHeight || 1)
+        const wide = Math.min(1, Math.max(0, (aspectNow - 0.8) / 0.8))
+        const reach = 1 - 0.18 * wide
+        const want = HERO.distance + (15 + 5 * Math.sin(flightClock * 0.48 - Math.PI / 2) - HERO.distance) * reach
+        target.distance += (want - target.distance) * k
       }
       const ease = quiet || drag ? 1 : 1 - Math.exp(-delta * 22)
       pose.yaw += (target.yaw - pose.yaw) * ease
