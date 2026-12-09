@@ -124,11 +124,11 @@
 .sh-root *, .sh-root *::before, .sh-root *::after { box-sizing: border-box; }
 .sh-stage { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 /* v1.52 (prueba) — cubo de cristal en lugar de la escultura.
-   · el lienzo del cubo recibe el puntero para poder arrastrarlo
-     (con pan-y, para que el gesto vertical siga haciendo scroll)
+   · v1.54: el cubo ya no se arrastra (solo tiene su bucle), así que la
+     capa vuelve a ser transparente al puntero: el texto se puede
+     seleccionar y el scroll funciona sobre toda la superficie
    · toda la capa se funde hacia el fondo del hero por abajo, así
      el contenido editorial y el crédito se leen sobre el beige */
-.sh-stage[data-cube] { pointer-events: auto; touch-action: pan-y; }
 .sh-stage[data-cube]::after {
   content: "";
   position: absolute; inset: 0; z-index: 2; pointer-events: none;
@@ -178,7 +178,6 @@
   content: ""; width: 6px; height: 6px; border-radius: 50%;
   background: currentColor; animation: sh-pulse 2.4s ease-in-out infinite;
 }
-.sh-root[data-touched="1"] .sh-hint { opacity: 0; }
 @keyframes sh-pulse {
   0%, 100% { transform: scale(0.6); opacity: 0.45; }
   50% { transform: scale(1); opacity: 1; }

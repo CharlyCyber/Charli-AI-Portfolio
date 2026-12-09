@@ -73,8 +73,8 @@ const COPY: Record<Lang, {
     primaryCta: "Enviar brief",
     secondaryCta: "Ver proyectos",
     asyncNote: "100 % asíncrono · Cero reuniones · Prototipo vivo en 48 h",
-    hint: "Arrastra para girar el cubo",
-    hintTouch: "Arrastra para girar el cubo",
+    hint: "El cubo gira y se acerca solo",
+    hintTouch: "El cubo gira y se acerca solo",
     credit: "motion según guglielmogiannattasio.it",
     sectionLabel: "CHARLI AI — presentación",
   },
@@ -94,8 +94,8 @@ const COPY: Record<Lang, {
     primaryCta: "Send your brief",
     secondaryCta: "View projects",
     asyncNote: "100% async · Zero meetings · Live prototype in 48 h",
-    hint: "Drag to orbit the cube",
-    hintTouch: "Drag to orbit the cube",
+    hint: "The cube turns and drifts on its own",
+    hintTouch: "The cube turns and drifts on its own",
     credit: "motion by guglielmogiannattasio.it",
     sectionLabel: "CHARLI AI — introduction",
   },
@@ -1068,16 +1068,15 @@ function computeRect(
 export function LiquidHero() {
   const rootRef = useRef<HTMLElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
-  const touchedRef = useRef(false);
 
   /* v1.52 (prueba) — la escultura de partículas se sustituye por el
      cubo de cristal (WebGL2, `components/ui/glass-cube`), a sangre
      sobre el hero. El motor de partículas (LiquidEngine, más abajo)
      permanece sin tocar para poder volver atrás sin restaurar nada.
-     v1.53: fuera la píldora «Activar movimiento» y la inclinación del
-     móvil (eran de la escultura); el cubo ya se mueve e interactúa
-     solo con arrastre. */
-  const [touched, setTouched] = useState(false);
+     v1.53: fuera la píldora «Activar movimiento», la inclinación del
+     móvil y también el arrastre: el cubo solo se mueve con su bucle
+     (se acerca y se aleja mientras giran sus piezas), igual en
+     escritorio y en móvil. */
 
   /* el bucle del titular arranca al levantarse la cortina del loader */
   const { done: loaderDone } = useLoaderState();
@@ -1097,20 +1096,7 @@ export function LiquidHero() {
     place();
     const ro = new ResizeObserver(place);
     ro.observe(root);
-
-    /* el aviso desaparece al primer toque/arrastre sobre el cubo */
-    const mark = () => {
-      if (!touchedRef.current) {
-        touchedRef.current = true;
-        setTouched(true);
-      }
-    };
-    root.addEventListener("pointerdown", mark, { passive: true });
-
-    return () => {
-      ro.disconnect();
-      root.removeEventListener("pointerdown", mark);
-    };
+    return () => ro.disconnect();
   }, []);
 
   const lang = useLang();
@@ -1128,7 +1114,6 @@ export function LiquidHero() {
       id="inicio"
       className="sh-root"
       data-gl="on"
-      data-touched={touched ? "1" : "0"}
       style={{
         "--sh-bg": CONFIG.bg,
         "--sh-fg": CONFIG.fg,
@@ -1162,6 +1147,8 @@ export function LiquidHero() {
           glow={1.72}
           clarity={0.52}
           shadow={1}
+          /* solo bucle: sin arrastrar, sin rueda, sin teclado */
+          interactive={false}
           wheelZoom={false}
           aria-label="Cubo de cristal iluminado desde dentro con la paleta de CHARLI AI"
           style={{ background: CONFIG.bg }}
