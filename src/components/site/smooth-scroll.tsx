@@ -29,6 +29,24 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
     lenisRef.current = lenis;
     (window as unknown as { __lenis?: Lenis }).__lenis = lenis;
 
+    /* Puente Lenis → evento `scroll` nativo de window.
+       Lenis emite su PROPIO evento `scroll` en cada frame animado
+       (raf → onUpdate → setScroll → emit()), pero el scroll nativo lo
+       aplica con `window.scrollTo({ behavior: "instant" })`: en algunos
+       entornos (p. ej. escritorio con rAF/compositor particulares) el
+       navegador no despacha el `scroll` nativo que las animaciones
+       scroll-linked de framer-motion escuchan en window — el carrusel
+       horizontal quedaba congelado en PC aunque window.scrollY avanzara.
+       Reenviar cada emisión de Lenis como evento `scroll` de window
+       garantiza el poke a los listeners scroll-linked siempre. Es
+       idempotente (measure re-lee scrollTop) y deduplicar no es
+       necesario: si el navegador también despacha el nativo, solo
+       produce una medición extra por frame, sin efecto visual. */
+    const forwardScroll = () => {
+      window.dispatchEvent(new Event("scroll"));
+    };
+    lenis.on("scroll", forwardScroll);
+
     let rafId = 0;
     let running = false;
 
@@ -104,6 +122,7 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", syncMode);
       document.removeEventListener("click", onClick);
       unsubscribe();
+      lenis.off("scroll", forwardScroll);
       lenis.destroy();
       lenisRef.current = null;
     };
