@@ -51,8 +51,6 @@ const COPY: Record<Lang, {
   body: string;
   primaryCta: string;
   secondaryCta: string;
-  asyncNote: string;
-  credit: string;
   sectionLabel: string;
 }> = {
   es: {
@@ -70,8 +68,6 @@ const COPY: Record<Lang, {
     body: "Diseño experiencias digitales, sistemas creativos y automatizaciones potenciadas por IA — con la precisión de la ingeniería y el criterio del oficio.",
     primaryCta: "Enviar brief",
     secondaryCta: "Ver proyectos",
-    asyncNote: "100 % asíncrono · Cero reuniones · Prototipo vivo en 48 h",
-    credit: "motion según guglielmogiannattasio.it",
     sectionLabel: "CHARLI AI — presentación",
   },
   en: {
@@ -89,8 +85,6 @@ const COPY: Record<Lang, {
     body: "I design digital experiences, creative systems and AI-powered automations — with engineering precision and a craftsman's judgment.",
     primaryCta: "Send your brief",
     secondaryCta: "View projects",
-    asyncNote: "100% async · Zero meetings · Live prototype in 48 h",
-    credit: "motion by guglielmogiannattasio.it",
     sectionLabel: "CHARLI AI — introduction",
   },
 };
@@ -1133,7 +1127,11 @@ export function LiquidHero() {
 
       <span className="sh-spacer" />
 
-      {/* contenido editorial */}
+      {/* contenido editorial — v1.55: el bloque de la izquierda
+          (eyebrow + palabras en bucle) sube a la parte superior,
+          alineado con el ancho de contenido del resto del sitio,
+          para que el hero no deje un hueco vacío arriba; el aside
+          (idioma, texto y CTA) sigue abajo a la derecha */}
       <div className="sh-content">
         <div className="sh-head">
           <p className="sh-eyebrow">
@@ -1167,25 +1165,8 @@ export function LiquidHero() {
               </a>
             </FlipGroup>
           </div>
-          <p className="sh-async">
-            <span className="sh-async-dot" aria-hidden="true" />
-            <SpecialText active={loaderDone} delay={0.4} speed={12}>
-              {t.asyncNote}
-            </SpecialText>
-          </p>
         </div>
       </div>
-
-      <a
-        className="sh-credit"
-        href="https://guglielmogiannattasio.it"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        <SpecialText active={loaderDone} delay={0.6} speed={14}>
-          {t.credit}
-        </SpecialText>
-      </a>
     </section>
   );
 }

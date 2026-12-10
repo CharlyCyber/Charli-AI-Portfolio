@@ -167,18 +167,28 @@
   color: color-mix(in srgb, var(--sh-fg) 5%, transparent);
 }
 /* v1.54 — sin aviso sobre el cubo (ya no hay interacción). */
-.sh-spacer { flex: 1 1 auto; min-height: 0; }
+/* v1.55 — el espaciador ya no hace falta: ahora es .sh-content quien
+   ocupa todo el alto y reparte (palabras arriba, aside abajo). */
+.sh-spacer { display: none; }
+/* v1.55 — el hero se alinea con el ancho de contenido del resto del
+   sitio (max-w 1320px · px-4 / sm:px-6, igual que las secciones) y el
+   bloque de la izquierda (eyebrow + palabras en bucle) sube a la
+   parte superior: el aside (idioma, texto y CTA) se queda abajo.
+   Así no queda el hueco vacío grande en la mitad superior. */
 .sh-content {
   position: relative; z-index: 2;
-  display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-  align-items: end; gap: clamp(24px, 4cqw, 72px);
-  padding: 0 clamp(20px, 3.2cqw, 48px) clamp(28px, 3.4cqw, 52px);
+  flex: 1 1 auto;
+  width: 100%; max-width: 1320px; margin-inline: auto;
+  display: flex; flex-direction: column; justify-content: space-between;
+  gap: clamp(24px, 4cqw, 72px);
+  /* el padding superior libra el navbar fijo (píldora ~68px) */
+  padding: clamp(96px, 10.5vh, 124px) 16px clamp(28px, 3.4cqw, 52px);
 }
 /* bloque eyebrow+h1 (envoltorio): en el hero móvil ≤639px viaja
    como UNA sola unidad arriba (letras ARRIBA-IZQUIERDA bajo el
    logo); min-width 0 para que el titular que no envuelve nunca
    ensanche su pista del grid/flex */
-.sh-head { min-width: 0; }
+.sh-head { min-width: 0; align-self: flex-start; }
 .sh-eyebrow {
   font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase;
   opacity: 0.62; margin: 0 0 clamp(14px, 1.6cqw, 22px);
@@ -196,7 +206,7 @@
   font-family: var(--sh-accent); font-style: italic; font-weight: 400;
   letter-spacing: -0.02em; color: var(--sh-acc);
 }
-.sh-aside { max-width: 400px; justify-self: end; padding-bottom: 0.6em; }
+.sh-aside { width: 100%; max-width: 400px; align-self: flex-end; padding-bottom: 0.6em; }
 .sh-body {
   font-size: clamp(15px, 1.1cqw, 17px); line-height: 1.5;
   letter-spacing: -0.01em; margin: 0 0 26px; opacity: 0.78; text-wrap: pretty;
@@ -238,26 +248,24 @@
 .sh-lang-btn[data-active="1"] { background: var(--sh-fg); color: var(--sh-bg); opacity: 1; }
 .sh-lang-btn:focus-visible { outline: 2px solid var(--sh-fg); outline-offset: 2px; }
 
-/* v1.50 — nota de trabajo asíncrono bajo los CTA del hero */
-.sh-async {
-  display: flex; align-items: center; gap: 8px; margin: 18px 0 0;
-  font-size: 12px; font-weight: 500; letter-spacing: 0.02em; opacity: 0.62;
-}
-.sh-async-dot {
-  width: 6px; height: 6px; border-radius: 999px; flex-shrink: 0;
-  background: #7fae1c;
-  box-shadow: 0 0 0 3px color-mix(in srgb, #7fae1c 22%, transparent);
-}
 .sh-root a:focus-visible { outline: 2px solid var(--sh-fg); outline-offset: 4px; }
-.sh-credit {
-  position: absolute; z-index: 2; right: clamp(20px, 3.2cqw, 48px); bottom: 10px;
-  font-size: 10px; letter-spacing: 0.06em; color: inherit; opacity: 0.38;
-  text-decoration: none;
+@media (min-width: 640px) {
+  .sh-content { padding-inline: 24px; }
 }
-.sh-credit:hover { opacity: 0.8; }
+@container (min-width: 1024px) {
+  /* dos pistas: palabras arriba-izquierda · aside abajo-derecha */
+  .sh-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    align-items: stretch;
+    justify-content: stretch;
+  }
+  .sh-head { align-self: start; }
+  .sh-aside { align-self: end; justify-self: end; }
+}
 @container (max-width: 1023px) {
-  .sh-content { grid-template-columns: 1fr; gap: 28px; }
-  .sh-aside { justify-self: start; max-width: 520px; padding-bottom: 0; }
+  .sh-content { gap: 28px; }
+  .sh-aside { align-self: flex-start; max-width: 520px; padding-bottom: 0; }
   .sh-h1 { font-size: clamp(40px, min(9.5cqw, 9cqh), 96px); }
 }
 @container (max-width: 639px) {
@@ -272,19 +280,11 @@
      aside abajo. El botón de movimiento ocupa la antigua posición
      de la utilidad flotante que fue retirada. */
   .sh-content {
-    flex: 1 1 auto;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    align-items: stretch;
     padding-top: 88px;
     padding-bottom: 78px;
   }
   .sh-head { flex: 0 0 auto; }
   .sh-spacer { flex: 0; }
-  .sh-credit { right: auto; left: 50%; transform: translateX(-50%); }
-  /* Móvil: fuera el crédito «motion según …» (molestaba en móvil). */
-  .sh-credit { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sh-canvas, .sh-fallback, .sh-btn, .sh-btn svg, .sh-txt svg { transition: none; }
