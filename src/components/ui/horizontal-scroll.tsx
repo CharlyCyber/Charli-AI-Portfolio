@@ -220,7 +220,27 @@ export default function HorizontalScroll({
       { x: [0, -distance] },
       { ease: "linear" },
     );
-    scroll(controls, { target: section });
+    /* Offset de 3 puntos [[0,0],[0.5,0.5],[1,1]]: equivale al rango
+       "contain" (progreso 0 con el inicio de la sección arriba del
+       todo, 1 con el final abajo del todo — el mismo tramo útil
+       [T, T+span] que ancla las palabras) pero NO es un preset de
+       framer-motion, así que `offsetToViewTimelineRange` devuelve
+       undefined y el scroll cae al camino JS (scrollInfo), igual que
+       las palabras. Sin offset (o con el preset "contain"), la
+       animación JS observa el progreso crudo del ViewTimeline
+       nativo —rango "cover"— e ignora el "contain": el carrusel
+       arrancaba ya desplazado (primer slide cortado) y nunca
+       centraba el último. El punto medio cae siempre exactamente
+       sobre la recta (0.5·(target−container) = span/2), así que el
+       mapeo es lineal exacto para cualquier geometría. */
+    scroll(controls, {
+      target: section,
+      offset: [
+        [0, 0],
+        [0.5, 0.5],
+        [1, 1],
+      ],
+    });
     cleanups.push(() => controls.stop());
 
     /* cada palabra gigante barre su slide con el scroll vertical.
