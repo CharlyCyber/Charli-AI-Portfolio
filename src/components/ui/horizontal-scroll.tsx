@@ -41,6 +41,14 @@
      escrituras directas sobre el elemento, sin setState por frame)
      y con limpieza del opacity inline al (re)calibrar, para que no
      quede residuo al pasar a escritorio.
+   ── v1.56 ──
+   · motor scroll-driven propio: el carrusel, las palabras gigantes y
+     el fundido de tarjetas se escriben en un bucle rAF leyendo
+     window.scrollY (geometría cacheada en coordenadas de documento,
+     re-medida en resize/geoKey) — sin depender de Lenis ni de los
+     eventos `scroll` del navegador ni de ViewTimeline. IntersectionObserver
+     (rootMargin "100% 0px") enciende el rAF solo con la sección cerca;
+     los transforms solo se escriben cuando cambian.
    · geoKey: clave de estado que cambia ante `resize` +
      `visualViewport.resize` (debounce 180ms) y re-liga TODAS las
      animaciones con geometría fresca (H, vh, sweep, anclas) —
@@ -55,7 +63,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { animate, scroll } from "framer-motion";
 import { FlipText } from "@/components/ui/flip-links";
 
 export type HorizontalScrollSlide = {
@@ -158,7 +165,9 @@ export default function HorizontalScroll({
       if (!section.isConnected) return;
       const vw = window.innerWidth;
       const pairs: { heading: HTMLHeadingElement; span: HTMLElement }[] = [];
-      for (const item of Array.from(ul.querySelectorAll<HTMLLIElement>(":scope > li"))) {
+      for (const item of Array.from(
+        ul.querySelectorAll<HTMLLIElement>(":scope > li"),
+      )) {
         const heading = item.querySelector("h2");
         const span = heading?.querySelector("span");
         if (heading && span) pairs.push({ heading, span });
@@ -170,7 +179,8 @@ export default function HorizontalScroll({
         return natural > 0 ? Math.min(20, (20 * 0.92 * vw) / natural) : 20;
       });
       const uniform = Math.min(...sizeVws);
-      for (const { heading } of pairs) heading.style.fontSize = `${uniform.toFixed(2)}vw`;
+      for (const { heading } of pairs)
+        heading.style.fontSize = `${uniform.toFixed(2)}vw`;
     };
     fitWords();
     let alive = true;
@@ -184,6 +194,7 @@ export default function HorizontalScroll({
 
   const slideCount = slides.length;
 
+  /* ── Motor scroll-driven (carga las refs del carrusel) ── */
   useEffect(() => {
     const ul = ulRef.current;
     const section = sectionRef.current;
@@ -196,9 +207,8 @@ export default function HorizontalScroll({
 
     /* Tarjetas .slide-info (una por slide, si el consumidor las usa).
        El opacity inline del fundido móvil se elimina SIEMPRE al
-       (re)calibrar: al re-ligar por geoKey o al cambiar de móvil a
-       escritorio no debe quedar residuo (el fade se desactiva fuera
-       de móvil). */
+       (re)calibrar: al re-ligar por geoKey o al pasar a escritorio
+       no debe quedar residuo. */
     const infoCards = items
       .map((item) => item.querySelector<HTMLElement>(".slide-info"))
       .filter((el): el is HTMLElement => el !== null);
@@ -206,93 +216,54 @@ export default function HorizontalScroll({
       card.style.removeProperty("opacity");
     }
 
-    const cleanups: Array<() => void> = [];
-
-    /* el carrusel se desplaza en horizontal con el scroll vertical.
-       ease "linear" explícito: la x del carrusel es función exacta del
-       scroll (sin muelle), lo que garantiza que cada slide quede centrado
-       exactamente cuando su palabra lo está. (Nota: en motion v14,
-       `ease: spring()` pasa un objeto generador que rompe el sampler JS
-       con "easingFunctions is not a function" al hacer stop()). */
-    const distance = (items.length - 1) * window.innerWidth;
-    const controls = animate(
-      ul,
-      { x: [0, -distance] },
-      { ease: "linear" },
-    );
-    /* Offset de 3 puntos [[0,0],[0.5,0.5],[1,1]]: equivale al rango
-       "contain" (progreso 0 con el inicio de la sección arriba del
-       todo, 1 con el final abajo del todo — el mismo tramo útil
-       [T, T+span] que ancla las palabras) pero NO es un preset de
-       framer-motion, así que `offsetToViewTimelineRange` devuelve
-       undefined y el scroll cae al camino JS (scrollInfo), igual que
-       las palabras. Sin offset (o con el preset "contain"), la
-       animación JS observa el progreso crudo del ViewTimeline
-       nativo —rango "cover"— e ignora el "contain": el carrusel
-       arrancaba ya desplazado (primer slide cortado) y nunca
-       centraba el último. El punto medio cae siempre exactamente
-       sobre la recta (0.5·(target−container) = span/2), así que el
-       mapeo es lineal exacto para cualquier geometría. */
-    scroll(controls, {
-      target: section,
-      offset: [
-        [0, 0],
-        [0.5, 0.5],
-        [1, 1],
-      ],
-    });
-    cleanups.push(() => controls.stop());
-
-    /* cada palabra gigante barre su slide con el scroll vertical.
-       ── Coreografía de alineación ──
-       El slide i queda centrado en el viewport exactamente cuando el
-       carrusel alcanza el progreso p = i / (n - 1) del tramo útil de
-       scroll (span = altura de la sección − alto del viewport); en
-       ese instante su palabra debe estar centrada (x = 0) para que
-       TODAS las letras aparezcan en la misma posición, con el mismo
-       tamaño y la misma línea base de un scroll al siguiente.
-       La primera palabra empieza centrada y sale; la última entra y
-       termina centrada; las interiores entran desde la derecha y
-       salen por la izquierda a velocidad uniforme.
-       ── Semántica de los offsets de motion ──
-       Un par [v, c] resuelve al pixel `insetSección + H·v − vh·c`
-       (H = altura de la sección, vh = alto del viewport). Para anclar
-       el progreso p del tramo útil:  par [(span·p + vh)/H, 1] como
-       inicio y par [(span·p)/H, 0] como fin. Con ease "linear" la x
-       es función exacta del scroll (sin muelle). */
     const n = items.length;
-    /* Barrido por slide: 0.85·vw en escritorio; en móvil (<640px)
-       0.42·vw — con ±85vw la palabra (~92vw de ancho, ~360px en un
-       viewport de 390px) salía COMPLETA de pantalla y dejaba el
-       slide vacío entre relevos; con ±0.42·vw (~164px en 390px)
-       queda siempre parcialmente visible, con relevo parcial como
-       en escritorio. */
     const vw = window.innerWidth;
     const sweep = Math.round(vw * (vw < 640 ? 0.42 : 0.85));
-    if (n > 1) {
+    const distance = (n - 1) * vw;
+    const isMobileFade =
+      vw < 640 || window.matchMedia("(pointer: coarse)").matches;
+    const d = n > 1 ? 0.5 / (n - 1) : 0;
+
+    /* ── Motor propio scroll-driven (v1.56) ──────────────────────
+       Todo el movimiento se escribe en CADA FRAME leyendo window.scrollY
+       — sin depender de Lenis, de los eventos `scroll` del navegador,
+       ni de ViewTimeline. Motivo: en algunos entornos de escritorio
+       (Vivaldi/Chrome con ciertas configuraciones) el navegador no
+       despacha el `scroll` nativo que framer-motion escucha, y el
+       carrusel quedaba congelado aunque window.scrollY avanzara.
+       Este bucle pinta siempre que la sección esté cerca del viewport
+       (IntersectionObserver con rootMargin "100% 0px"): fuera de él
+       no hay ningún rAF activo. La geometría se cachea en coordenadas
+       de documento y solo se re-mide en resize/geoKey — cero lecturas
+       de layout por frame; los transforms solo se escriben cuando el
+       valor cambia. */
+    let top = 0;
+    let span = 1;
+
+    const measure = () => {
       const H = section.offsetHeight;
       const vh = window.innerHeight;
-      const span = Math.max(1, H - vh);
-      const anchorStart = (p: number) => (span * p + vh) / H; // par [v, 1]
-      const anchorEnd = (p: number) => (span * p) / H; // par [v, 0]
-      const d = 0.5 / (n - 1); // medio paso entre centros de slide
+      span = Math.max(1, H - vh);
+      top = section.getBoundingClientRect().top + window.scrollY;
+    };
 
-      /* Fundido por proximidad de las tarjetas .slide-info — SOLO en
-         móvil (<640px o puntero coarse): en los cruces las tarjetas
-         de slides adyacentes quedaban simultáneas en pantalla
-         ("duplicados"). Cada tarjeta acompaña a su palabra con el
-         MISMO par de anclas (mismo centro ±d): interiores [0,1,0],
-         primera [1,0], última [0,1]. Ligado con scroll-linked de
-         motion → escrituras directas sobre el elemento por ref, sin
-         setState por frame. */
-      const fade =
-        vw < 640 || window.matchMedia("(pointer: coarse)").matches;
+    type WordJob = {
+      heading: HTMLElement;
+      from: number;
+      to: number;
+      start: number;
+      end: number;
+      card: HTMLElement | null;
+      index: number;
+    };
+    let jobs: WordJob[] = [];
+    let wordX: number[] = [];
 
-      items.forEach((item, i) => {
-        const heading = item.querySelector("h2");
-        if (!heading) return;
-        const center = i / (n - 1);
-
+    const buildJobs = () => {
+      jobs = items.flatMap((item, i): WordJob[] => {
+        const heading = item.querySelector<HTMLElement>("h2");
+        if (!heading) return [];
+        const center = n > 1 ? i / (n - 1) : 0;
         let from = sweep;
         let to = -sweep;
         let a = center - d;
@@ -306,50 +277,120 @@ export default function HorizontalScroll({
           a = 1 - d;
           b = 1;
         }
+        return [
+          {
+            heading,
+            from,
+            to,
+            start: top + span * a,
+            end: top + span * b,
+            card: isMobileFade
+              ? item.querySelector<HTMLElement>(".slide-info")
+              : null,
+            index: i,
+          },
+        ];
+      });
+      wordX = new Array<number>(jobs.length).fill(Number.NaN);
+    };
 
-        const wordControls = animate(
-          [heading],
-          { x: [from, to] },
-          { ease: "linear" },
-        );
-        scroll(wordControls, {
-          target: section,
-          offset: [
-            [anchorStart(a), 1],
-            [anchorEnd(b), 0],
-          ],
-        });
-        cleanups.push(() => wordControls.stop());
+    let running = false;
+    let rafId = 0;
+    let lastX = Number.NaN;
 
-        if (fade) {
-          const card = item.querySelector<HTMLElement>(".slide-info");
-          if (card) {
-            const profile: number[] =
-              i === 0 ? [1, 0] : i === n - 1 ? [0, 1] : [0, 1, 0];
-            const fadeControls = animate(
-              [card],
-              { opacity: profile },
-              { ease: "linear" },
-            );
-            scroll(fadeControls, {
-              target: section,
-              offset: [
-                [anchorStart(a), 1],
-                [anchorEnd(b), 0],
-              ],
-            });
-            cleanups.push(() => fadeControls.stop());
+    const paint = () => {
+      const sy = window.scrollY;
+
+      /* carrusel: x = -p·distance, p = progreso lineal del tramo */
+      const p = Math.min(1, Math.max(0, (sy - top) / span));
+      const x = Math.round(-distance * p * 10) / 10;
+      if (x !== lastX) {
+        lastX = x;
+        ul.style.transform = `translate3d(${x}px, 0, 0)`;
+      }
+
+      /* palabras + tarjetas (mismo rango de progreso que antes) */
+      for (let k = 0; k < jobs.length; k++) {
+        const j = jobs[k];
+        const range = j.end - j.start;
+        const wp =
+          range <= 0
+            ? sy >= j.end
+              ? 1
+              : 0
+            : Math.min(1, Math.max(0, (sy - j.start) / range));
+        const wx = Math.round((j.from + (j.to - j.from) * wp) * 10) / 10;
+        if (wx !== wordX[k]) {
+          wordX[k] = wx;
+          j.heading.style.transform = `translate3d(${wx}px, 0, 0)`;
+        }
+        if (j.card) {
+          let op: number;
+          if (j.index === 0) op = 1 - wp;
+          else if (j.index === n - 1) op = wp;
+          else op = wp < 0.5 ? wp * 2 : 2 - 2 * wp;
+          const o = String(Math.round(Math.min(1, Math.max(0, op)) * 1000) / 1000);
+          if (j.card.style.opacity !== o) j.card.style.opacity = o;
+        }
+      }
+    };
+
+    const tick = () => {
+      if (!running) return;
+      paint();
+      rafId = requestAnimationFrame(tick);
+    };
+    const start = () => {
+      if (running) return;
+      running = true;
+      rafId = requestAnimationFrame(tick);
+    };
+    const stop = () => {
+      running = false;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
+    };
+
+    const recalibrate = () => {
+      measure();
+      buildJobs();
+      lastX = Number.NaN;
+      paint();
+    };
+
+    /* IO: el rAF solo corre con la sección cerca del viewport */
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            recalibrate();
+            start();
+          } else {
+            stop();
           }
         }
-      });
-    }
+      },
+      { rootMargin: "100% 0px" },
+    );
+    io.observe(section);
+
+    const onViewportChange = () => recalibrate();
+    window.addEventListener("resize", onViewportChange, { passive: true });
+    window.addEventListener("orientationchange", onViewportChange, {
+      passive: true,
+    });
+
+    recalibrate();
 
     return () => {
-      for (const stop of cleanups) stop();
+      stop();
+      io.disconnect();
+      window.removeEventListener("resize", onViewportChange);
+      window.removeEventListener("orientationchange", onViewportChange);
     };
-    /* Las animaciones de scroll dependen solo del NÚMERO de slides y
-       de la geometría: los <li>/<h2> son estables entre idiomas
-       (key = slide.id), así que no se reconstruyen al traducir. */
+    /* El motor depende solo del NÚMERO de slides y de la geometría:
+       los <li>/<h2> son estables entre idiomas (key = slide.id), así
+       que no se reconstruye al traducir. */
   }, [slideCount, geoKey]);
 
   return (
