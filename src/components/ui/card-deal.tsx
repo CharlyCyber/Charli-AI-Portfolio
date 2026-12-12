@@ -13,7 +13,7 @@
      altura móvil no empuje el contenido tras hidratar
    · wake() también escucha el scroll de Lenis (window.__lenis),
      como el resto de efectos scroll-linked del sitio
-   La cara de cada tarjeta se dibuja ~50 veces (tiras + plana,
+   La cara de cada tarjeta se dibuja ~26 veces (12 tiras + plana,
    ×2 por el relleno de luz): debe ser 100 % presentacional,
    sin enlaces, botones ni hooks. Los enlaces reales viven
    fuera, en el índice accesible de works.tsx.
@@ -65,7 +65,7 @@ type Props = {
   className?: string;
 };
 
-const SEG = 24; // strips per card, so the curl reads as one smooth bend
+const SEG = 12; // strips per card: 12 basta para el rizo y parte el coste DOM/pintado a la mitad en móvil
 const HALF = SEG / 2;
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);

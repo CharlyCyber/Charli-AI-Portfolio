@@ -9,7 +9,7 @@
    en móvil). La luz tras la cuadrícula sigue al puntero.
    Adaptaciones de integración:
    · la cara de cada tarjeta es 100 % presentacional (el efecto
-     la dibuja ~50 veces): imagen inset + panel sólido en
+     la dibuja ~26 veces): imagen inset + panel sólido en
      --deal-bg para que el relleno lima se vea, texto plano
    · los enlaces reales (repo / webs) viven en el índice
      accesible bajo la cuadrícula, una sola vez en el DOM
@@ -19,7 +19,7 @@
      igual que la cabecera y la galería Motion
    ──────────────────────────────────────────────────────────────── */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   ArrowUpRight,
@@ -65,6 +65,14 @@ type Work = {
    tarjetas NO deben remontarse al cambiar de idioma (la línea de
    tiempo GSAP del apilado guarda referencias a sus nodos). */
 const SHOTS = ["/images/telegram-demo-1.jpg", "/images/telegram-demo-2.jpg"];
+
+/* Imagen ligera para las tarjetas vía el optimizador de Next
+   (WebP redimensionado y cacheado en CDN): ~100 KB en total
+   frente a 564 KB de los originales. La cara se dibuja ~26
+   veces y en móvil gama media el decode manda; no se usa
+   next/image porque su envoltorio se multiplicaría por tira. */
+const dealImg = (src: string, width: number) =>
+  `/_next/image?url=${encodeURIComponent(src)}&w=${width}&q=70`;
 
 const WORKS: Record<Lang, Work[]> = {
   es: [
@@ -341,10 +349,10 @@ function WorkFace({ work, index, total }: { work: Work; index: number; total: nu
               {work.shots.map((shot) => (
                 <img
                   key={shot}
-                  src={shot}
+                  src={dealImg(shot, 384)}
                   alt=""
                   aria-hidden="true"
-                  loading="lazy"
+                  loading="eager"
                   decoding="async"
                   draggable={false}
                   className="h-full w-1/2 select-none rounded-[3.5cqw] object-cover object-top"
@@ -353,10 +361,10 @@ function WorkFace({ work, index, total }: { work: Work; index: number; total: nu
             </div>
           ) : (
             <img
-              src={work.mockup ? work.mockup.img : work.img}
+              src={dealImg(work.mockup ? work.mockup.img : (work.img ?? ""), 640)}
               alt=""
               aria-hidden="true"
-              loading="lazy"
+              loading="eager"
               decoding="async"
               draggable={false}
               className="absolute inset-0 h-full w-full select-none object-cover object-top"
@@ -390,6 +398,27 @@ function WorkFace({ work, index, total }: { work: Work; index: number; total: nu
 /* ── Los proyectos repartidos con CardDeal ───────────────────── */
 function DealWorks({ works }: { works: Work[] }) {
   const t = useCopy(COPY);
+  /* Montaje diferido: CardDeal (200→104 caras, imágenes) no entra
+     en el HTML inicial ni hidrata hasta acercarse al viewport;
+     el índice inferior cubre SEO/no-JS. El placeholder reserva la
+     altura de la sección para no desplazar lo que sigue. */
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setMounted(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "120% 0px" },
+    );
+    io.observe(host);
+    return () => io.disconnect();
+  }, []);
   const cards = useMemo<DealCard[]>(
     () =>
       works.map((work, i) => ({
@@ -398,6 +427,17 @@ function DealWorks({ works }: { works: Work[] }) {
       })),
     [works],
   );
+
+  if (!mounted) {
+    return (
+      <div
+        ref={hostRef}
+        aria-hidden="true"
+        className="bg-ink"
+        style={{ height: "calc(3.6 * 100svh)" }}
+      />
+    );
+  }
 
   return (
     <CardDeal
