@@ -19,7 +19,7 @@
      igual que la cabecera y la galería Motion
    ──────────────────────────────────────────────────────────────── */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { motion } from "framer-motion";
 import {
   ArrowUpRight,
@@ -67,12 +67,13 @@ type Work = {
 const SHOTS = ["/images/telegram-demo-1.jpg", "/images/telegram-demo-2.jpg"];
 
 /* Imagen ligera para las tarjetas vía el optimizador de Next
-   (WebP redimensionado y cacheado en CDN): ~100 KB en total
+   (WebP redimensionado y cacheado en CDN, q=75: la única
+   calidad que Next 16 acepta en producción): ~100 KB en total
    frente a 564 KB de los originales. La cara se dibuja ~26
    veces y en móvil gama media el decode manda; no se usa
    next/image porque su envoltorio se multiplicaría por tira. */
 const dealImg = (src: string, width: number) =>
-  `/_next/image?url=${encodeURIComponent(src)}&w=${width}&q=70`;
+  `/_next/image?url=${encodeURIComponent(src)}&w=${width}&q=75`;
 
 const WORKS: Record<Lang, Work[]> = {
   es: [
@@ -404,6 +405,19 @@ function DealWorks({ works }: { works: Work[] }) {
      altura de la sección para no desplazar lo que sigue. */
   const hostRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
+  const isMobile = useSyncExternalStore(
+    (onChange) => {
+      const mq = matchMedia(
+        "(max-width: 639px), (pointer: coarse) and (max-width: 900px)",
+      );
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    },
+    () =>
+      matchMedia("(max-width: 639px), (pointer: coarse) and (max-width: 900px)")
+        .matches,
+    () => false,
+  );
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -414,7 +428,7 @@ function DealWorks({ works }: { works: Work[] }) {
           io.disconnect();
         }
       },
-      { rootMargin: "120% 0px" },
+      { rootMargin: "200% 0px" },
     );
     io.observe(host);
     return () => io.disconnect();
@@ -434,7 +448,7 @@ function DealWorks({ works }: { works: Work[] }) {
         ref={hostRef}
         aria-hidden="true"
         className="bg-ink"
-        style={{ height: "calc(3.6 * 100svh)" }}
+        style={{ height: isMobile ? "calc(3 * 100svh)" : "calc(3.6 * 100svh)" }}
       />
     );
   }
@@ -445,10 +459,11 @@ function DealWorks({ works }: { works: Work[] }) {
       columns={2}
       aspect={0.72}
       radius={28}
-      length={3.6}
+      length={isMobile ? 3 : 3.6}
       tint="#c8f24e"
       tintInk="#0f1011"
-      curl={100}
+      curl={isMobile ? 70 : 100}
+      strips={isMobile ? 8 : 12}
       headroom={0.1}
       footroom={0.1}
     >
@@ -457,7 +472,7 @@ function DealWorks({ works }: { works: Work[] }) {
           con el papel de la galería Motion. */}
       <div className="absolute inset-0 bg-ink" />
       <div
-        className="absolute inset-x-[-20%] bottom-0 h-[110svh]"
+        className="absolute inset-x-[-20%] bottom-0 hidden h-[110svh] sm:block"
         style={{
           opacity: "calc(0.08 + var(--form) * 0.92)",
           translate: "0 calc((1 - var(--form)) * 18svh)",
@@ -467,7 +482,7 @@ function DealWorks({ works }: { works: Work[] }) {
         <div className="absolute inset-0 bg-[radial-gradient(55%_62%_at_50%_100%,#f4ffd6_0%,#e2f98a_16%,#c8f24e_32%,#9fd600_46%,#5c7a12_64%,#24300a_82%,transparent_96%)]" />
       </div>
       <div
-        className="absolute inset-x-0 bottom-0 h-[24svh] bg-[linear-gradient(180deg,rgba(255,255,255,0)_0%,rgba(255,255,255,0.1)_25%,rgba(255,255,255,0.4)_55%,rgba(255,255,255,0.85)_82%,#fff_100%)]"
+        className="absolute inset-x-0 bottom-0 hidden h-[24svh] bg-[linear-gradient(180deg,rgba(255,255,255,0)_0%,rgba(255,255,255,0.1)_25%,rgba(255,255,255,0.4)_55%,rgba(255,255,255,0.85)_82%,#fff_100%)] sm:block"
         style={{ opacity: "clamp(0, (var(--form) - 0.6) * 2.5, 1)" }}
         aria-hidden="true"
       />

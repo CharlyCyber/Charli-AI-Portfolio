@@ -56,6 +56,8 @@ type Props = {
   tintInk?: string;
   /** How far the cards curl in flight, in degrees across the card. */
   curl?: number;
+  /** Strips per card. Fewer is cheaper to paint on modest phones. */
+  strips?: number;
   /** Share of the screen kept free above and below the grid. */
   headroom?: number;
   footroom?: number;
@@ -65,8 +67,6 @@ type Props = {
   className?: string;
 };
 
-const SEG = 12; // strips per card: 12 basta para el rizo y parte el coste DOM/pintado a la mitad en móvil
-const HALF = SEG / 2;
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
@@ -116,9 +116,9 @@ function Face({ card }: { card: DealCard }) {
 }
 
 /** One strip of a card: its slice of the face, and the next strip hinged on its far edge. */
-function Strip({ card, side, k }: { card: DealCard; side: 1 | -1; k: number }) {
-  const a = side > 0 ? 0.5 + k / SEG : 0.5 - (k + 1) / SEG;
-  const b = 1 - a - 1 / SEG;
+function Strip({ card, side, k, seg }: { card: DealCard; side: 1 | -1; k: number; seg: number }) {
+  const a = side > 0 ? 0.5 + k / seg : 0.5 - (k + 1) / seg;
+  const b = 1 - a - 1 / seg;
   // Each strip overlaps its neighbours by a pixel, so no hairline shows between them.
   const pct = (v: number) => `calc(${(v * 100).toFixed(3)}% - 1px)`;
   const turn =
@@ -129,7 +129,7 @@ function Strip({ card, side, k }: { card: DealCard; side: 1 | -1; k: number }) {
     <div
       className="absolute top-0 h-full [transform-style:preserve-3d]"
       style={{
-        width: k === 0 ? `${100 / SEG}%` : "100%",
+        width: k === 0 ? `${100 / seg}%` : "100%",
         ...(side > 0
           ? { left: k === 0 ? "50%" : "100%", transformOrigin: "0 50%" }
           : { right: k === 0 ? "50%" : "100%", transformOrigin: "100% 50%" }),
@@ -139,17 +139,17 @@ function Strip({ card, side, k }: { card: DealCard; side: 1 | -1; k: number }) {
       <div
         className="absolute top-0 h-full overflow-hidden"
         style={{
-          left: `${(-a * SEG * 100).toFixed(3)}%`,
-          width: `${SEG * 100}%`,
+          left: `${(-a * seg * 100).toFixed(3)}%`,
+          width: `${seg * 100}%`,
           borderRadius: "var(--radius)",
           clipPath: `inset(0 ${pct(b)} 0 ${pct(a)})`,
         }}
       >
         <Face card={card} />
       </div>
-      {k + 1 < HALF && (
+      {k + 1 < seg / 2 && (
         <div className="absolute inset-0 [transform-style:preserve-3d]">
-          <Strip card={card} side={side} k={k + 1} />
+          <Strip card={card} side={side} k={k + 1} seg={seg} />
         </div>
       )}
     </div>
@@ -172,6 +172,7 @@ export function CardDeal({
   tint = "#0a45ff",
   tintInk = "#ffffff",
   curl = 100,
+  strips = 12,
   headroom = 0.16,
   footroom = 0.12,
   children,
@@ -184,11 +185,12 @@ export function CardDeal({
     aspect,
     length,
     curl,
+    strips,
     headroom,
     footroom,
   });
   useEffect(() => {
-    settings.current = { columns, aspect, length, curl, headroom, footroom };
+    settings.current = { columns, aspect, length, curl, strips, headroom, footroom };
   });
 
   useIsoLayoutEffect(() => {
@@ -261,11 +263,11 @@ export function CardDeal({
     const frame = (now: number) => {
       const dt = Math.min(0.05, (now - then) / 1000);
       then = now;
-      const { curl } = settings.current;
+      const { curl, strips } = settings.current;
 
       const rect = sec.getBoundingClientRect();
       const target = clamp(-rect.top / Math.max(1, rect.height - H));
-      P = P < 0 ? target : P + (target - P) * (1 - Math.exp(-dt * 7));
+      P = P < 0 ? target : P + (target - P) * (1 - Math.exp(-dt * 9));
       pane.style.setProperty("--p", P.toFixed(4));
 
       // One card after another: each starts STEP after the last and takes FLIGHT to land.
@@ -308,8 +310,8 @@ export function CardDeal({
         // Curled on its inner edge (the side facing the middle of the grid), bending away like a sheet caught by
         // the wind, and still a little curled until it's down.
         const bend = reduced ? 0 : curl * (1 - t) ** 1.2;
-        const inner = bend / HALF;
-        const outer = (bend * 0.08) / HALF;
+        const inner = bend / (strips / 2);
+        const outer = (bend * 0.08) / (strips / 2);
         const flat = bend < 0.25;
         (el.children[0] as HTMLElement).style.visibility = flat ? "hidden" : "";
         (el.children[1] as HTMLElement).style.visibility = flat ? "" : "hidden";
@@ -460,8 +462,8 @@ export function CardDeal({
                 data-strips
                 className="absolute inset-0 [transform-style:preserve-3d]"
               >
-                <Strip card={card} side={1} k={0} />
-                <Strip card={card} side={-1} k={0} />
+                <Strip card={card} side={1} k={0} seg={strips} />
+                <Strip card={card} side={-1} k={0} seg={strips} />
               </div>
               <div
                 data-flat
