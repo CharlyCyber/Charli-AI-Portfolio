@@ -20,6 +20,7 @@ import { Reveal } from "./anim";
 import { SpecialText } from "@/components/ui/special-text";
 import { LazyVideo } from "@/components/ui/lazy-video";
 import { CardDeal, type DealCard } from "@/components/ui/card-deal";
+import HeroText from "@/components/ui/hero-shutter-text";
 import { useCopy, useLang, type Lang } from "@/lib/i18n";
 
 type WorkLink = {
@@ -479,6 +480,14 @@ export function Works() {
 
   return (
     <section id="proyectos" className="bg-paper">
+      <div className="relative z-40 mx-auto max-w-[1320px] bg-paper px-4 pt-20 pb-10 sm:px-6 sm:pt-28 sm:pb-14">
+        <h2 aria-label={t.title} className="text-center">
+          <span aria-hidden="true">
+            <HeroText key={lang} text={t.title} />
+          </span>
+        </h2>
+      </div>
+
       {/* ── Los proyectos bajo el efecto de cartas repartidas ── */}
       <CardDeal
         cards={cards}

@@ -348,6 +348,15 @@ export function CardDeal({
     );
     io.observe(sec);
     addEventListener("scroll", wake, { passive: true });
+    const lenis = (
+      window as unknown as {
+        __lenis?: {
+          on: (event: string, cb: () => void) => void;
+          off: (event: string, cb: () => void) => void;
+        };
+      }
+    ).__lenis;
+    lenis?.on("scroll", wake);
 
     layout();
     const ro = new ResizeObserver(() => {
@@ -375,6 +384,7 @@ export function CardDeal({
       cancelAnimationFrame(raf);
       io.disconnect();
       removeEventListener("scroll", wake);
+      lenis?.off("scroll", wake);
       ro.disconnect();
       pane.removeEventListener("pointermove", onMove);
       pane.removeEventListener("pointerleave", onLeave);
