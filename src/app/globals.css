@@ -454,6 +454,8 @@
   }
   html {
     scroll-behavior: auto;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
     /* framer-motion useScroll targets measure against the scroll container;
        a non-static html keeps measurements + console warnings in check */
     position: relative;
