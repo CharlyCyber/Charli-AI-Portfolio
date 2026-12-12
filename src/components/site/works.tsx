@@ -30,7 +30,6 @@ import {
 import { Reveal } from "./anim";
 import { SpecialText } from "@/components/ui/special-text";
 import { LazyVideo } from "@/components/ui/lazy-video";
-import HeroText from "@/components/ui/hero-shutter-text";
 import { CardDeal, type DealCard } from "@/components/ui/card-deal";
 import { useCopy, useLang, type Lang } from "@/lib/i18n";
 
@@ -213,8 +212,8 @@ const COPY: Record<Lang, {
 }> = {
   es: {
     title: "Proyectos destacados",
-    dealLine1: "Cuatro proyectos,",
-    dealLine2: "repartidos al deslizar.",
+    dealLine1: "Proyectos",
+    dealLine2: "Destacados",
     motionTitle: "Motion & Diseño Gráfico",
     motionDesc:
       "Collage en movimiento con piezas de diseño gráfico seleccionadas: carteles, flyers y sistemas visuales para marcas reales.",
@@ -225,8 +224,8 @@ const COPY: Record<Lang, {
   },
   en: {
     title: "Featured projects",
-    dealLine1: "Four projects,",
-    dealLine2: "dealt as you scroll.",
+    dealLine1: "Featured",
+    dealLine2: "Projects",
     motionTitle: "Motion & Graphic Design",
     motionDesc:
       "A moving collage of selected graphic design work: posters, flyers and visual systems for real brands.",
@@ -448,7 +447,7 @@ function DealWorks({ works }: { works: Work[] }) {
         ref={hostRef}
         aria-hidden="true"
         className="bg-ink"
-        style={{ height: isMobile ? "calc(2.6 * 100svh)" : "calc(3.6 * 100svh)" }}
+        style={{ height: isMobile ? "calc(2.2 * 100svh)" : "calc(3.6 * 100svh)" }}
       />
     );
   }
@@ -459,7 +458,7 @@ function DealWorks({ works }: { works: Work[] }) {
       columns={2}
       aspect={0.72}
       radius={28}
-      length={isMobile ? 2.6 : 3.6}
+      length={isMobile ? 2.2 : 3.6}
       tint="#c8f24e"
       tintInk="#0f1011"
       curl={isMobile ? 55 : 100}
@@ -553,26 +552,16 @@ export function Works() {
   const lang = useLang();
   const t = COPY[lang];
   return (
-    <section id="proyectos" className="py-20 sm:py-28">
-      {/* v1.45: cabecera reducida a «Proyectos destacados» a secas
-          — fuera la etiqueta «Proyectos» y el botón «Ver todos los
-          trabajos» — centrada y con el efecto shutter por
-          rebanadas de HeroText (clic = repetir el efecto). El
-          aria-label del h2 da el texto limpio a lectores de
-          pantalla; las letras animadas son decorativas. */}
-      <div className="relative z-40 mx-auto max-w-[1320px] bg-paper px-4 sm:px-6">
-        <h2 aria-label={t.title} className="text-center">
-          <span aria-hidden="true">
-            {/* key por idioma: el shutter recalcula sus letras */}
-            <HeroText key={lang} text={t.title} />
-          </span>
-        </h2>
-      </div>
+    <section id="proyectos" className="pb-20 pt-10 sm:pb-28 sm:pt-14">
+      {/* El título visible vive dentro de la banda oscura, como
+          frase de entrada del reparto; el h2 queda para lectores
+          de pantalla y SEO. */}
+      <h2 className="sr-only">{t.title}</h2>
 
       {/* ── Los 4 proyectos repartidos con CardDeal ──
           z-40: la banda oscura pasa por encima del trazo de
           ScrollStroke, como la cabecera y la galería Motion. */}
-      <div className="relative z-40 mt-10 sm:mt-14">
+      <div className="relative z-40">
         <DealWorks works={WORKS[lang]} />
       </div>
 

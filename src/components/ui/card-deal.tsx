@@ -279,7 +279,7 @@ export function CardDeal({
 
       const rect = sec.getBoundingClientRect();
       const target = clamp(-rect.top / Math.max(1, rect.height - H));
-      P = P < 0 ? target : P + (target - P) * (1 - Math.exp(-dt * 9));
+      P = P < 0 ? target : P + (target - P) * (1 - Math.exp(-dt * 12));
       pane.style.setProperty("--p", P.toFixed(4));
 
       // One card after another: each starts STEP after the last and takes FLIGHT to land.
