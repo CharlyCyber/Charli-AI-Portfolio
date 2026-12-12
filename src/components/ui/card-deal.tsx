@@ -58,6 +58,9 @@ type Props = {
   curl?: number;
   /** Strips per card. Fewer is cheaper to paint on modest phones. */
   strips?: number;
+  /** Cheap paint for modest phones: the light crossfades instead of
+   *  draining through a radial mask, and edge shading is dropped. */
+  lite?: boolean;
   /** Share of the screen kept free above and below the grid. */
   headroom?: number;
   footroom?: number;
@@ -71,7 +74,7 @@ const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 /** A card's face: plain, the same face filled with the light under a soft mask, and the shading. */
-function Face({ card }: { card: DealCard }) {
+function Face({ card, lite }: { card: DealCard; lite?: boolean }) {
   return (
     <>
       <div className="absolute inset-0">{card.content}</div>
@@ -84,10 +87,14 @@ function Face({ card }: { card: DealCard }) {
           ["--deal-ink" as string]: "var(--tint-ink)",
           ["--deal-mute" as string]:
             "color-mix(in srgb, var(--tint-ink) 72%, transparent)",
-          maskImage:
-            "radial-gradient(circle at 100% 0%, #000 calc(var(--fill) * 150% - 40%), transparent calc(var(--fill) * 150%))",
-          WebkitMaskImage:
-            "radial-gradient(circle at 100% 0%, #000 calc(var(--fill) * 150% - 40%), transparent calc(var(--fill) * 150%))",
+          ...(lite
+            ? { opacity: "var(--fill)" }
+            : {
+                maskImage:
+                  "radial-gradient(circle at 100% 0%, #000 calc(var(--fill) * 150% - 40%), transparent calc(var(--fill) * 150%))",
+                WebkitMaskImage:
+                  "radial-gradient(circle at 100% 0%, #000 calc(var(--fill) * 150% - 40%), transparent calc(var(--fill) * 150%))",
+              }),
         }}
       >
         {card.content}
@@ -97,26 +104,30 @@ function Face({ card }: { card: DealCard }) {
         className="pointer-events-none absolute inset-0"
         style={{ background: "var(--shade)", opacity: "var(--sh)" }}
       />
-      <span
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background: "linear-gradient(270deg, var(--shade), transparent 45%)",
-          opacity: "var(--edge-r)",
-        }}
-      />
-      <span
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background: "linear-gradient(90deg, var(--shade), transparent 45%)",
-          opacity: "var(--edge-l)",
-        }}
-      />
+      {!lite && (
+        <>
+          <span
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background: "linear-gradient(270deg, var(--shade), transparent 45%)",
+              opacity: "var(--edge-r)",
+            }}
+          />
+          <span
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background: "linear-gradient(90deg, var(--shade), transparent 45%)",
+              opacity: "var(--edge-l)",
+            }}
+          />
+        </>
+      )}
     </>
   );
 }
 
 /** One strip of a card: its slice of the face, and the next strip hinged on its far edge. */
-function Strip({ card, side, k, seg }: { card: DealCard; side: 1 | -1; k: number; seg: number }) {
+function Strip({ card, side, k, seg, lite }: { card: DealCard; side: 1 | -1; k: number; seg: number; lite?: boolean }) {
   const a = side > 0 ? 0.5 + k / seg : 0.5 - (k + 1) / seg;
   const b = 1 - a - 1 / seg;
   // Each strip overlaps its neighbours by a pixel, so no hairline shows between them.
@@ -145,11 +156,11 @@ function Strip({ card, side, k, seg }: { card: DealCard; side: 1 | -1; k: number
           clipPath: `inset(0 ${pct(b)} 0 ${pct(a)})`,
         }}
       >
-        <Face card={card} />
+        <Face card={card} lite={lite} />
       </div>
       {k + 1 < seg / 2 && (
         <div className="absolute inset-0 [transform-style:preserve-3d]">
-          <Strip card={card} side={side} k={k + 1} seg={seg} />
+          <Strip card={card} side={side} k={k + 1} seg={seg} lite={lite} />
         </div>
       )}
     </div>
@@ -173,6 +184,7 @@ export function CardDeal({
   tintInk = "#ffffff",
   curl = 100,
   strips = 12,
+  lite = false,
   headroom = 0.16,
   footroom = 0.12,
   children,
@@ -462,15 +474,15 @@ export function CardDeal({
                 data-strips
                 className="absolute inset-0 [transform-style:preserve-3d]"
               >
-                <Strip card={card} side={1} k={0} seg={strips} />
-                <Strip card={card} side={-1} k={0} seg={strips} />
+                <Strip card={card} side={1} k={0} seg={strips} lite={lite} />
+                <Strip card={card} side={-1} k={0} seg={strips} lite={lite} />
               </div>
               <div
                 data-flat
                 className="absolute inset-0 overflow-hidden"
                 style={{ borderRadius: "var(--radius)", visibility: "hidden" }}
               >
-                <Face card={card} />
+                <Face card={card} lite={lite} />
               </div>
             </div>
           ))}

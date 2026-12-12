@@ -448,7 +448,7 @@ function DealWorks({ works }: { works: Work[] }) {
         ref={hostRef}
         aria-hidden="true"
         className="bg-ink"
-        style={{ height: isMobile ? "calc(3 * 100svh)" : "calc(3.6 * 100svh)" }}
+        style={{ height: isMobile ? "calc(2.6 * 100svh)" : "calc(3.6 * 100svh)" }}
       />
     );
   }
@@ -459,11 +459,12 @@ function DealWorks({ works }: { works: Work[] }) {
       columns={2}
       aspect={0.72}
       radius={28}
-      length={isMobile ? 3 : 3.6}
+      length={isMobile ? 2.6 : 3.6}
       tint="#c8f24e"
       tintInk="#0f1011"
-      curl={isMobile ? 70 : 100}
-      strips={isMobile ? 8 : 12}
+      curl={isMobile ? 55 : 100}
+      strips={isMobile ? 6 : 12}
+      lite={isMobile}
       headroom={0.1}
       footroom={0.1}
     >
@@ -495,7 +496,9 @@ function DealWorks({ works }: { works: Work[] }) {
           style={{
             opacity: "clamp(0, 1 - (var(--p) - 0.01) * 11, 1)",
             translate: "0 calc(clamp(0, var(--p) - 0.01, 0.1) * -60svh)",
-            filter: "blur(calc(clamp(0, var(--p) - 0.01, 0.1) * 60px))",
+            filter: isMobile
+              ? undefined
+              : "blur(calc(clamp(0, var(--p) - 0.01, 0.1) * 60px))",
           }}
         >
           <span className="block">{t.dealLine1}</span>
