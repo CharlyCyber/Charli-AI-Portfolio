@@ -482,7 +482,7 @@ function DealWorks({ works }: { works: Work[] }) {
         <div className="absolute inset-0 bg-[radial-gradient(55%_62%_at_50%_100%,#f4ffd6_0%,#e2f98a_16%,#c8f24e_32%,#9fd600_46%,#5c7a12_64%,#24300a_82%,transparent_96%)]" />
       </div>
       <div
-        className="absolute inset-x-0 bottom-0 hidden h-[24svh] bg-[linear-gradient(180deg,rgba(255,255,255,0)_0%,rgba(255,255,255,0.1)_25%,rgba(255,255,255,0.4)_55%,rgba(255,255,255,0.85)_82%,#fff_100%)] sm:block"
+        className="absolute inset-x-0 bottom-0 h-[24svh] bg-[linear-gradient(180deg,rgba(255,255,255,0)_0%,rgba(255,255,255,0.1)_25%,rgba(255,255,255,0.4)_55%,rgba(255,255,255,0.85)_82%,#fff_100%)]"
         style={{ opacity: "clamp(0, (var(--form) - 0.6) * 2.5, 1)" }}
         aria-hidden="true"
       />
@@ -561,7 +561,7 @@ export function Works() {
       {/* ── Los 4 proyectos repartidos con CardDeal ──
           z-40: la banda oscura pasa por encima del trazo de
           ScrollStroke, como la cabecera y la galería Motion. */}
-      <div className="relative z-40 overflow-x-clip">
+      <div className="relative z-40 overflow-x-clip bg-ink">
         <DealWorks works={WORKS[lang]} />
       </div>
 
