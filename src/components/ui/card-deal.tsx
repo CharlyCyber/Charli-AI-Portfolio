@@ -433,7 +433,7 @@ export function CardDeal({
     >
       <div
         ref={panel}
-        className="sticky top-0 h-svh overflow-hidden"
+        className="sticky top-0 h-dvh overflow-hidden"
         style={
           {
             "--tint": tint,

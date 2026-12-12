@@ -511,7 +511,7 @@ function DealWorks({ works }: { works: Work[] }) {
 /* ── Índice accesible: nombres reales + enlaces, una sola vez ── */
 function WorkIndex({ works }: { works: Work[] }) {
   return (
-    <div className="relative z-40 mx-auto max-w-[1320px] bg-paper px-4 pt-14 sm:px-6 sm:pt-20">
+    <div className="relative z-40 mx-auto max-w-[1320px] bg-paper px-4 pt-8 sm:px-6 sm:pt-20">
       <div className="grid gap-x-10 gap-y-10 md:grid-cols-2">
         {works.map((work, i) => (
           <article key={work.id} className="border-t border-ink/15 pt-5">
@@ -561,7 +561,7 @@ export function Works() {
       {/* ── Los 4 proyectos repartidos con CardDeal ──
           z-40: la banda oscura pasa por encima del trazo de
           ScrollStroke, como la cabecera y la galería Motion. */}
-      <div className="relative z-40">
+      <div className="relative z-40 overflow-x-clip">
         <DealWorks works={WORKS[lang]} />
       </div>
 
