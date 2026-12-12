@@ -2,22 +2,24 @@
 
 /* ────────────────────────────────────────────────────────────────
    Works — "Proyectos destacados".
-   Los 3 proyectos se presentan bajo el efecto Skiper 17
-   "StickyCard_002": tarjetas apiladas y ancladas (pin) que, con el
-   scroll, hacen que la tarjeta actual se encoja y rote mientras la
-   siguiente sube desde abajo (GSAP ScrollTrigger + scrub).
+   Los 4 proyectos se presentan con CardDeal (ui/card-deal.tsx):
+   al hacer scroll, cada tarjeta sube desde su esquina inferior,
+   rizada como una hoja al viento y llena de luz lima, y se
+   aplana en su celda de la cuadrícula (2×2 en escritorio, pila
+   en móvil). La luz tras la cuadrícula sigue al puntero.
    Adaptaciones de integración:
-   · sin <ReactLenis root>: el sitio ya provee Lenis global
-     (SmoothScroll); se sincroniza vía window.__lenis
-   · gsap.context + cleanup (StrictMode-safe)
-   · end funcional para recalcular al redimensionar
-   Créditos del efecto: Skiper UI (@gurvinder-singh02) — uso libre
-   con atribución.
+   · la cara de cada tarjeta es 100 % presentacional (el efecto
+     la dibuja ~50 veces): imagen inset + panel sólido en
+     --deal-bg para que el relleno lima se vea, texto plano
+   · los enlaces reales (repo / webs) viven en el índice
+     accesible bajo la cuadrícula, una sola vez en el DOM
+   · sin GSAP en esta sección: CardDeal es scroll nativo y
+     convive con el Lenis global sin sincronía manual
+   · la banda oscura va a z-40, sobre el trazo de ScrollStroke,
+     igual que la cabecera y la galería Motion
    ──────────────────────────────────────────────────────────────── */
 
-import { useEffect, useRef, useState } from "react";
-import type gsapType from "gsap";
-import type { ScrollTrigger as ScrollTriggerType } from "gsap/ScrollTrigger";
+import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   ArrowUpRight,
@@ -29,31 +31,8 @@ import { Reveal } from "./anim";
 import { SpecialText } from "@/components/ui/special-text";
 import { LazyVideo } from "@/components/ui/lazy-video";
 import HeroText from "@/components/ui/hero-shutter-text";
+import { CardDeal, type DealCard } from "@/components/ui/card-deal";
 import { useCopy, useLang, type Lang } from "@/lib/i18n";
-
-/* v1.53 — gsap + ScrollTrigger entran por import() DINÁMICO dentro del
-   efecto: pesan ~100 KB (gzip) y sólo los usa el stack de tarjetas de
-   «Proyectos». Antes viajaban en el bundle inicial y retrasaban la
-   hidratación de todo el sitio (incluida la tarjeta del «Sobre mí»).
-   Se cargan la primera vez que el stack se monta y quedan cacheados. */
-let gsapRuntime: {
-  gsap: typeof gsapType;
-  ScrollTrigger: typeof ScrollTriggerType;
-} | null = null;
-
-const loadGsap = async () => {
-  if (gsapRuntime) return gsapRuntime;
-  const [gsapMod, stMod] = await Promise.all([
-    import("gsap"),
-    import("gsap/ScrollTrigger"),
-  ]);
-  const gsap = (gsapMod.default ?? gsapMod) as typeof gsapType;
-  const ScrollTrigger = stMod.ScrollTrigger as typeof ScrollTriggerType;
-  gsap.registerPlugin(ScrollTrigger);
-  ScrollTrigger.config({ ignoreMobileResize: true });
-  gsapRuntime = { gsap, ScrollTrigger };
-  return gsapRuntime;
-};
 
 type WorkLink = {
   label: string;
@@ -214,6 +193,8 @@ const WORKS: Record<Lang, Work[]> = {
 
 const COPY: Record<Lang, {
   title: string;
+  dealLine1: string;
+  dealLine2: string;
   motionTitle: string;
   motionDesc: string;
   motionChip: string;
@@ -223,6 +204,8 @@ const COPY: Record<Lang, {
 }> = {
   es: {
     title: "Proyectos destacados",
+    dealLine1: "Cuatro proyectos,",
+    dealLine2: "repartidos al deslizar.",
     motionTitle: "Motion & Diseño Gráfico",
     motionDesc:
       "Collage en movimiento con piezas de diseño gráfico seleccionadas: carteles, flyers y sistemas visuales para marcas reales.",
@@ -233,6 +216,8 @@ const COPY: Record<Lang, {
   },
   en: {
     title: "Featured projects",
+    dealLine1: "Four projects,",
+    dealLine2: "dealt as you scroll.",
     motionTitle: "Motion & Graphic Design",
     motionDesc:
       "A moving collage of selected graphic design work: posters, flyers and visual systems for real brands.",
@@ -274,16 +259,16 @@ function RepoChip({ repo }: { repo: string }) {
         target="_blank"
         rel="noreferrer"
         aria-label={t.repoAria(repo)}
-        className="group/repo flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-white/15 bg-black/45 px-3 py-2 backdrop-blur-sm transition-colors duration-300 hover:border-lime/60"
+        className="group/repo flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-ink/15 bg-paper-dim px-3 py-2 transition-colors duration-300 hover:border-lime-deep/70"
       >
-        <Terminal className="size-3.5 shrink-0 text-lime" aria-hidden="true" />
-        <code className="min-w-0 flex-1 truncate font-mono text-[11px] leading-none text-white/85 sm:text-[11.5px]">
+        <Terminal className="size-3.5 shrink-0 text-lime-deep" aria-hidden="true" />
+        <code className="min-w-0 flex-1 truncate font-mono text-[11px] leading-none text-ink/85 sm:text-[11.5px]">
           <SpecialText inView speed={10}>
             {cmd}
           </SpecialText>
         </code>
         <ArrowUpRight
-          className="ml-auto hidden size-3.5 shrink-0 text-white/40 transition-colors duration-300 group-hover/repo:text-lime sm:block"
+          className="ml-auto hidden size-3.5 shrink-0 text-ink/40 transition-colors duration-300 group-hover/repo:text-lime-deep sm:block"
           aria-hidden="true"
         />
       </a>
@@ -291,10 +276,10 @@ function RepoChip({ repo }: { repo: string }) {
         type="button"
         onClick={copy}
         aria-label={t.copyAria}
-        className="flex shrink-0 cursor-pointer items-center rounded-lg border border-white/15 bg-black/45 px-2.5 text-white/60 backdrop-blur-sm transition-colors duration-300 hover:border-lime/60 hover:text-lime"
+        className="flex shrink-0 cursor-pointer items-center rounded-lg border border-ink/15 bg-paper-dim px-2.5 text-ink/60 transition-colors duration-300 hover:border-lime-deep/70 hover:text-lime-deep"
       >
         {copied ? (
-          <Check className="size-3.5 text-lime" aria-hidden="true" />
+          <Check className="size-3.5 text-lime-deep" aria-hidden="true" />
         ) : (
           <Copy className="size-3.5" aria-hidden="true" />
         )}
@@ -315,20 +300,20 @@ function LinkChips({ links }: { links: WorkLink[] }) {
           target="_blank"
           rel="noreferrer"
           aria-label={t.linkAria(l.label)}
-          className="group/link flex items-center gap-2 rounded-lg border border-white/15 bg-black/45 px-3 py-2 backdrop-blur-sm transition-colors duration-300 hover:border-lime/60"
+          className="group/link flex items-center gap-2 rounded-lg border border-ink/15 bg-paper-dim px-3 py-2 transition-colors duration-300 hover:border-lime-deep/70"
         >
           <ArrowUpRight
-            className="size-3.5 shrink-0 text-lime"
+            className="size-3.5 shrink-0 text-lime-deep"
             aria-hidden="true"
           />
-          <span className="min-w-0 flex-1 truncate font-mono text-[11px] leading-none text-white/85 sm:text-[11.5px]">
+          <span className="min-w-0 flex-1 truncate font-mono text-[11px] leading-none text-ink/85 sm:text-[11.5px]">
             <SpecialText inView speed={11}>
               {l.label}
             </SpecialText>
           </span>
           {l.tag ? (
             <span
-              className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-white/55 transition-colors duration-300 group-hover/link:bg-lime/15 group-hover/link:text-lime"
+              className="shrink-0 rounded-full bg-ink/10 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-ink/55 transition-colors duration-300 group-hover/link:bg-lime/40 group-hover/link:text-ink"
             >
               <SpecialText inView delay={0.3}>
                 {l.tag}
@@ -341,250 +326,166 @@ function LinkChips({ links }: { links: WorkLink[] }) {
   );
 }
 
-/* ── Stack anclado de tarjetas (efecto Skiper 17) ─────────────── */
-function StickyWorks({ works }: { works: Work[] }) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const stickyRef = useRef<HTMLDivElement>(null);
-  const cardRefs = useRef<(HTMLElement | null)[]>([]);
-
-  useEffect(() => {
-    const container = containerRef.current;
-    const sticky = stickyRef.current;
-    const cards = cardRefs.current;
-    if (!container || !sticky || !cards[0]) return;
-
-    let disposed = false;
-    let release: (() => void) | null = null;
-    void loadGsap().then(({ gsap, ScrollTrigger }) => {
-      if (disposed) return;
-      release = buildStack(gsap, ScrollTrigger);
-    });
-    return () => {
-      disposed = true;
-      release?.();
-    };
-
-    function buildStack(
-      gsap: typeof gsapType,
-      ScrollTrigger: typeof ScrollTriggerType,
-    ): () => void {
-      /* narrowing perdido al entrar en la función anidada */
-      const rootEl = container;
-      const stickyEl = sticky;
-      const cardEls = cards;
-      if (!rootEl || !stickyEl) return () => {};
-      const ctx = gsap.context(() => {
-      /* estado inicial: la primera tarjeta visible, las demás
-         apiladas por debajo (desplazadas al 100% de su altura) */
-      gsap.set(cardEls[0], { y: "0%", scale: 1, rotation: 0 });
-      for (let i = 1; i < cardEls.length; i++) {
-        if (cardEls[i]) {
-          gsap.set(cardEls[i], { y: "100%", scale: 1, rotation: 0 });
-        }
-      }
-
-      const timeline = gsap.timeline({
-        scrollTrigger: {
-          trigger: stickyEl,
-          start: "top top",
-          end: () => `+=${window.innerHeight * (cardEls.length - 1)}`,
-          pin: true,
-          scrub: 0.5,
-          pinSpacing: true,
-          anticipatePin: 1,
-        },
-      });
-
-      /* en cada transición: la tarjeta actual se encoge y rota
-         mientras la siguiente sube desde abajo */
-      for (let i = 0; i < cardEls.length - 1; i++) {
-        const current = cardEls[i];
-        const next = cardEls[i + 1];
-        if (!current || !next) continue;
-
-        timeline.to(
-          current,
-          { scale: 0.7, rotation: 5, duration: 1, ease: "none" },
-          i,
-        );
-        timeline.to(next, { y: "0%", duration: 1, ease: "none" }, i);
-      }
-    }, rootEl);
-
-      /* sincronía con el Lenis global del sitio */
-    const lenis = (
-      window as unknown as {
-        __lenis?: {
-          on: (event: string, cb: () => void) => void;
-          off: (event: string, cb: () => void) => void;
-        };
-      }
-    ).__lenis;
-    const onLenisScroll = () => ScrollTrigger.update();
-    lenis?.on("scroll", onLenisScroll);
-
-    /* recalcular al cambiar el ANCHO real (no con la barra de URL móvil) */
-    let lastWidth = rootEl.clientWidth;
-    let resizeTimer: ReturnType<typeof setTimeout> | undefined;
-    const onResize = () => {
-      const nextWidth = rootEl.clientWidth;
-      if (Math.abs(nextWidth - lastWidth) < 2) return;
-      lastWidth = nextWidth;
-      if (resizeTimer !== undefined) clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => ScrollTrigger.refresh(), 150);
-    };
-    const onWindowLoad = () => ScrollTrigger.refresh();
-    const resizeObserver = new ResizeObserver(onResize);
-    resizeObserver.observe(rootEl);
-    window.addEventListener("load", onWindowLoad, { once: true });
-
-      return () => {
-        if (resizeTimer !== undefined) clearTimeout(resizeTimer);
-        lenis?.off("scroll", onLenisScroll);
-        window.removeEventListener("load", onWindowLoad);
-        resizeObserver.disconnect();
-        ctx.revert();
-      };
-    }
-  }, []);
-
+/* ── Cara de tarjeta (presentacional: se dibuja ~50 veces) ─────
+   Panel sólido en --deal-bg con la imagen inset arriba: así el
+   relleno de luz lima se ve al volar y se drena al aterrizar.
+   Sin enlaces, botones ni hooks; alt vacío porque el texto real
+   va en la lista sr-only de CardDeal y en el índice inferior. */
+function WorkFace({ work, index, total }: { work: Work; index: number; total: number }) {
   return (
-    <div ref={containerRef} className="relative">
-      <div
-        ref={stickyRef}
-        className="relative flex h-[100svh] w-full items-center justify-center overflow-hidden p-3 lg:p-8"
-      >
-        <div className="relative h-[90%] max-h-[900px] w-full max-w-sm overflow-hidden rounded-[24px] bg-ink shadow-[0_48px_96px_-40px_rgba(15,16,17,0.5)] sm:max-w-md sm:rounded-[28px] md:max-w-lg lg:max-w-xl xl:max-w-2xl 2xl:max-w-3xl">
-          {works.map((work, i) => (
-            <article
-              key={work.id}
-              ref={(el) => {
-                cardRefs.current[i] = el;
-              }}
-              className="absolute inset-0 overflow-hidden rounded-[24px] will-change-transform sm:rounded-[28px]"
-            >
-              {/* visual: capturas reales flotantes (demo), muestra
-                  de diseño web en marco de navegador, o imagen de
-                  fondo a sangre completa */}
-              {work.shots ? (
-                <>
-                  {/* fondo oscuro limpio con brillo lima — las capturas
-                      de la demo destacan sobre él */}
-                  <div
-                    className="absolute inset-0 bg-[#0f1011]"
-                    style={{
-                      background:
-                        "radial-gradient(62% 42% at 72% 8%, rgba(200,242,78,0.11), transparent 70%), radial-gradient(52% 32% at 12% 92%, rgba(200,242,78,0.05), transparent 70%), #0f1011",
-                    }}
-                    aria-hidden="true"
-                  />
-                  <div className="absolute inset-0">
-                    {work.shots.map((shot, k) => (
-                      <img
-                        key={shot}
-                        src={shot}
-                        alt={work.shotAlts?.[k] ?? ""}
-                        loading="lazy"
-                        decoding="async"
-                        draggable={false}
-                        className={`absolute w-[43%] max-w-[218px] rounded-xl border border-white/15 object-cover object-top shadow-[0_28px_56px_-18px_rgba(0,0,0,0.75)] ${
-                          k === 0
-                            ? "left-[5%] top-[7%] -rotate-2"
-                            : "right-[5%] top-[11%] rotate-2"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                </>
-              ) : work.mockup ? (
-                <>
-                  {/* fondo oscuro con brillo cálido — la muestra de
-                      diseño web (marco de navegador) destaca sobre él */}
-                  <div
-                    className="absolute inset-0 bg-[#0f1011]"
-                    style={{
-                      background:
-                        "radial-gradient(60% 42% at 50% 24%, rgba(251,146,60,0.14), transparent 70%), radial-gradient(52% 32% at 10% 94%, rgba(200,242,78,0.05), transparent 70%), #0f1011",
-                    }}
-                    aria-hidden="true"
-                  />
-                  <a
-                    href={work.mockup.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={`Ver el diseño ${work.mockup.host} en una pestaña nueva`}
-                    className="group/mock absolute left-1/2 top-[7%] block w-[94%] max-w-[580px] -translate-x-1/2 -rotate-[1.6deg] overflow-hidden rounded-xl border border-white/15 bg-[#17181a] shadow-[0_36px_72px_-20px_rgba(0,0,0,0.8)] transition-all duration-500 hover:rotate-0 hover:border-lime/50 sm:top-[9%] sm:w-[90%]"
-                  >
-                    {/* barra de navegador */}
-                    <span className="flex items-center gap-2 border-b border-white/10 px-3 py-2">
-                      <span className="flex gap-1.5" aria-hidden="true">
-                        <span className="size-2 rounded-full bg-white/25" />
-                        <span className="size-2 rounded-full bg-white/25" />
-                        <span className="size-2 rounded-full bg-white/25" />
-                      </span>
-                      <span className="ml-1 min-w-0 flex-1 truncate rounded-md bg-black/45 px-2.5 py-1 text-center font-mono text-[9.5px] leading-none text-white/55 sm:text-[10.5px]">
-                        <SpecialText inView speed={11}>
-                          {work.mockup.host}
-                        </SpecialText>
-                      </span>
-                      <ArrowUpRight
-                        className="size-3.5 shrink-0 text-white/35 transition-colors duration-300 group-hover/mock:text-lime"
-                        aria-hidden="true"
-                      />
-                    </span>
-                    <img
-                      src={work.mockup.img}
-                      alt={work.mockup.alt}
-                      loading="lazy"
-                      decoding="async"
-                      draggable={false}
-                      className="block w-full select-none"
-                    />
-                  </a>
-                </>
-              ) : (
+    <div className="h-full w-full bg-[var(--deal-bg,#17181a)] text-[var(--deal-ink,#ffffff)] [container-type:size]">
+      <div className="flex h-full flex-col gap-[3.2cqw] p-[5cqw]">
+        <div className="relative min-h-0 flex-1 overflow-hidden rounded-[3.5cqw]">
+          {work.shots ? (
+            <div className="flex h-full gap-[2cqw]">
+              {work.shots.map((shot) => (
                 <img
-                  src={work.img}
-                  alt={work.alt}
+                  key={shot}
+                  src={shot}
+                  alt=""
+                  aria-hidden="true"
                   loading="lazy"
                   decoding="async"
                   draggable={false}
-                  className="absolute inset-0 h-full w-full select-none object-cover"
+                  className="h-full w-1/2 select-none rounded-[3.5cqw] object-cover object-top"
                 />
-              )}
-
-              {/* gradient scrim */}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/5 to-black/25" />
-
-              {/* índice */}
-              <span className="font-num absolute right-6 top-6 text-[13px] font-medium text-white/80 sm:right-8 sm:top-8">
-                0{i + 1} <span className="text-white/40">/ 0{works.length}</span>
-              </span>
-
-              {/* nombre + metadatos */}
-              <div className="absolute inset-x-0 bottom-0 p-6 sm:p-8">
-                <div className="flex items-center gap-2.5">
-                  <span className="rounded-full bg-lime px-3 py-1 text-[11px] font-semibold text-ink">
-                    <SpecialText inView>
-                      {work.niche}
-                    </SpecialText>
-                  </span>
-                  <span className="font-num text-[12px] font-medium text-white/70">
-                    {work.year}
-                  </span>
-                </div>
-                <h3 className="mt-3 text-[clamp(1.45rem,3vw,2.3rem)] font-medium leading-none tracking-tight text-white">
-                  {work.name}
-                </h3>
-                <p className="mt-2.5 line-clamp-3 max-w-md text-[13px] leading-relaxed text-white/75 sm:text-sm">
-                  {work.desc}
-                </p>
-                {work.repo ? <RepoChip repo={work.repo} /> : null}
-                {work.links ? <LinkChips links={work.links} /> : null}
-              </div>
-            </article>
-          ))}
+              ))}
+            </div>
+          ) : (
+            <img
+              src={work.mockup ? work.mockup.img : work.img}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+              draggable={false}
+              className="absolute inset-0 h-full w-full select-none object-cover object-top"
+            />
+          )}
         </div>
+        <div>
+          <div className="flex items-center gap-[2.4cqw]">
+            <span className="rounded-full bg-[var(--deal-ink,#ffffff)] px-[2.8cqw] py-[1cqw] text-[clamp(10px,2.6cqw,12px)] font-semibold leading-none text-[var(--deal-bg,#17181a)]">
+              {work.niche}
+            </span>
+            <span className="font-num text-[clamp(11px,2.8cqw,13px)] font-medium text-[var(--deal-mute,rgba(255,255,255,0.62))]">
+              {work.year}
+            </span>
+            <span className="font-num ml-auto text-[clamp(11px,2.8cqw,13px)] font-medium text-[var(--deal-mute,rgba(255,255,255,0.62))]">
+              0{index + 1} / 0{total}
+            </span>
+          </div>
+          <p className="mt-[2.6cqw] text-[clamp(20px,5.4cqw,32px)] font-medium leading-none tracking-tight">
+            {work.name}
+          </p>
+          <p className="mt-[2cqw] line-clamp-2 max-w-[92%] text-[clamp(11.5px,3.4cqw,15px)] leading-snug text-[var(--deal-mute,rgba(255,255,255,0.62))]">
+            {work.desc}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── Los proyectos repartidos con CardDeal ───────────────────── */
+function DealWorks({ works }: { works: Work[] }) {
+  const t = useCopy(COPY);
+  const cards = useMemo<DealCard[]>(
+    () =>
+      works.map((work, i) => ({
+        label: `${work.name} (${work.niche}, ${work.year}): ${work.desc}`,
+        content: <WorkFace work={work} index={i} total={works.length} />,
+      })),
+    [works],
+  );
+
+  return (
+    <CardDeal
+      cards={cards}
+      columns={2}
+      aspect={0.72}
+      radius={28}
+      length={3.6}
+      tint="#c8f24e"
+      tintInk="#0f1011"
+      curl={100}
+      headroom={0.1}
+      footroom={0.1}
+    >
+      {/* Banda oscura de marca: un resplandor lima sube desde
+          abajo según aterrizan las tarjetas y el pie se funde
+          con el papel de la galería Motion. */}
+      <div className="absolute inset-0 bg-ink" />
+      <div
+        className="absolute inset-x-[-20%] bottom-0 h-[110svh]"
+        style={{
+          opacity: "calc(0.08 + var(--form) * 0.92)",
+          translate: "0 calc((1 - var(--form)) * 18svh)",
+        }}
+        aria-hidden="true"
+      >
+        <div className="absolute inset-0 bg-[radial-gradient(55%_62%_at_50%_100%,#f4ffd6_0%,#e2f98a_16%,#c8f24e_32%,#9fd600_46%,#5c7a12_64%,#24300a_82%,transparent_96%)]" />
+      </div>
+      <div
+        className="absolute inset-x-0 bottom-0 h-[24svh] bg-[linear-gradient(180deg,rgba(255,255,255,0)_0%,rgba(255,255,255,0.1)_25%,rgba(255,255,255,0.4)_55%,rgba(255,255,255,0.85)_82%,#fff_100%)]"
+        style={{ opacity: "clamp(0, (var(--form) - 0.6) * 2.5, 1)" }}
+        aria-hidden="true"
+      />
+      {/* Frase de entrada: llena la primera pantalla oscura y se
+          levanta, difumina y desvanece cuando la primera tarjeta
+          empieza a subir. */}
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5 pb-[6svh] text-center motion-reduce:hidden">
+        <p
+          className="text-[clamp(2.4rem,6vw,4.5rem)] font-medium leading-[1.02] tracking-[-0.035em] text-white text-balance"
+          style={{
+            opacity: "clamp(0, 1 - (var(--p) - 0.01) * 11, 1)",
+            translate: "0 calc(clamp(0, var(--p) - 0.01, 0.1) * -60svh)",
+            filter: "blur(calc(clamp(0, var(--p) - 0.01, 0.1) * 60px))",
+          }}
+        >
+          <span className="block">{t.dealLine1}</span>
+          <span className="block text-white/55">{t.dealLine2}</span>
+        </p>
+      </div>
+    </CardDeal>
+  );
+}
+
+/* ── Índice accesible: nombres reales + enlaces, una sola vez ── */
+function WorkIndex({ works }: { works: Work[] }) {
+  return (
+    <div className="relative z-40 mx-auto max-w-[1320px] bg-paper px-4 pt-14 sm:px-6 sm:pt-20">
+      <div className="grid gap-x-10 gap-y-10 md:grid-cols-2">
+        {works.map((work, i) => (
+          <article key={work.id} className="border-t border-ink/15 pt-5">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
+              <span className="font-num text-[13px] font-medium text-ink/60">
+                0{i + 1}
+              </span>
+              <h3 className="text-[clamp(1.25rem,2.4vw,1.7rem)] font-medium leading-none tracking-tight text-ink">
+                {work.name}
+              </h3>
+              <span className="ml-auto shrink-0 rounded-full bg-paper-dim px-3 py-1 text-[11px] font-medium text-ink">
+                <SpecialText inView>
+                  {work.niche}
+                </SpecialText>
+              </span>
+              <span className="font-num shrink-0 text-[12px] font-medium text-ink/70">
+                {work.year}
+              </span>
+            </div>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-ink-soft">
+              {work.desc}
+            </p>
+            {work.alt || work.mockup || work.shotAlts ? (
+              <p className="sr-only">
+                {work.alt ?? work.mockup?.alt ?? work.shotAlts?.join(". ")}
+              </p>
+            ) : null}
+            {work.repo ? <RepoChip repo={work.repo} /> : null}
+            {work.links ? <LinkChips links={work.links} /> : null}
+          </article>
+        ))}
       </div>
     </div>
   );
@@ -610,10 +511,15 @@ export function Works() {
         </h2>
       </div>
 
-      {/* ── Los 3 proyectos bajo el efecto de tarjetas apiladas ── */}
-      <div className="mt-10 sm:mt-14">
-        <StickyWorks works={WORKS[lang]} />
+      {/* ── Los 4 proyectos repartidos con CardDeal ──
+          z-40: la banda oscura pasa por encima del trazo de
+          ScrollStroke, como la cabecera y la galería Motion. */}
+      <div className="relative z-40 mt-10 sm:mt-14">
+        <DealWorks works={WORKS[lang]} />
       </div>
+
+      {/* ── Índice con los enlaces reales de cada proyecto ── */}
+      <WorkIndex works={WORKS[lang]} />
 
       {/* ── Motion gallery: un único vídeo grande horizontal ──
           `relative z-40` sube esta pantalla por ENCIMA del trazo que
