@@ -8,19 +8,19 @@
    se curvan con el aire, se llenan con el color lima y se posan
    planas en su lugar). Al aterrizar, el resplandor lima queda
    atrás y sigue el puntero entre los huecos.
-   Integrado al lenguaje visual de CHARLI AI (ink/lima/papel,
-   bilingüe ES/EN). La tarjeta Motion & Diseño Gráfico se
-   mantiene debajo, igual que antes.
+   Las tarjetas conservan la estética original (imagen de vista
+   previa, datos y enlace). Integrado al lenguaje visual de
+   CHARLI AI (ink/lima/papel, bilingüe ES/EN).
    ──────────────────────────────────────────────────────────────── */
 
-import { type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Check, Copy, Terminal } from "lucide-react";
 import { Reveal } from "./anim";
 import { SpecialText } from "@/components/ui/special-text";
 import { LazyVideo } from "@/components/ui/lazy-video";
 import { CardDeal, type DealCard } from "@/components/ui/card-deal";
-import { useLang, type Lang } from "@/lib/i18n";
+import { useCopy, useLang, type Lang } from "@/lib/i18n";
 
 type WorkLink = {
   label: string;
@@ -185,8 +185,9 @@ const COPY: Record<
     motionTitle: string;
     motionDesc: string;
     motionChip: string;
-    repoLabel: string;
-    openLabel: (label: string) => string;
+    repoAria: (repo: string) => string;
+    copyAria: string;
+    linkAria: (label: string) => string;
   }
 > = {
   es: {
@@ -198,8 +199,9 @@ const COPY: Record<
     motionDesc:
       "Collage en movimiento con piezas de diseño gráfico seleccionadas: carteles, flyers y sistemas visuales para marcas reales.",
     motionChip: "Showreel en loop",
-    repoLabel: "Ver en GitHub",
-    openLabel: (label) => `Abrir ${label} en una pestaña nueva`,
+    repoAria: (repo) => `Ver el repositorio ${repo} en GitHub`,
+    copyAria: "Copiar comando de clonación",
+    linkAria: (label) => `Abrir ${label} en una pestaña nueva`,
   },
   en: {
     title: "Featured projects",
@@ -210,8 +212,9 @@ const COPY: Record<
     motionDesc:
       "A moving collage of selected graphic design work: posters, flyers and visual systems for real brands.",
     motionChip: "Looping showreel",
-    repoLabel: "View on GitHub",
-    openLabel: (label) => `Open ${label} in a new tab`,
+    repoAria: (repo) => `View the ${repo} repository on GitHub`,
+    copyAria: "Copy clone command",
+    linkAria: (label) => `Open ${label} in a new tab`,
   },
 };
 
@@ -238,78 +241,241 @@ function Rise({
   );
 }
 
-/** Contenido de una carta de proyecto. Usa las variables --deal-* para
- *  que la copia tintada (relleno de luz) cambie de color correctamente. */
+/* ── Chip de repositorio: comando `gh repo clone` + copiar ──── */
+function RepoChip({ repo }: { repo: string }) {
+  const [copied, setCopied] = useState(false);
+  const t = useCopy(COPY);
+  const cmd = `gh repo clone ${repo}`;
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(cmd);
+    } catch {
+      /* fallback para contextos sin Clipboard API */
+      const ta = document.createElement("textarea");
+      ta.value = cmd;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  };
+
+  return (
+    <div className="mt-3 flex w-full max-w-lg items-stretch gap-2">
+      <a
+        href={`https://github.com/${repo}`}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={t.repoAria(repo)}
+        className="group/repo flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-[var(--deal-ink,rgba(255,255,255,0.15))]/15 bg-[var(--deal-bg,rgba(0,0,0,0.45))]/45 px-3 py-2 backdrop-blur-sm transition-colors duration-300 hover:border-[var(--deal-accent,#c8f24e)]/60"
+      >
+        <Terminal className="size-3.5 shrink-0 text-[var(--deal-accent,#c8f24e)]" aria-hidden="true" />
+        <code className="min-w-0 flex-1 truncate font-mono text-[11px] leading-none text-[var(--deal-ink,rgba(255,255,255,0.85))] sm:text-[11.5px]">
+          <SpecialText inView speed={10}>
+            {cmd}
+          </SpecialText>
+        </code>
+        <ArrowUpRight
+          className="ml-auto hidden size-3.5 shrink-0 text-[var(--deal-mute,rgba(255,255,255,0.4))] transition-colors duration-300 group-hover/repo:text-[var(--deal-accent,#c8f24e)] sm:block"
+          aria-hidden="true"
+        />
+      </a>
+      <button
+        type="button"
+        onClick={copy}
+        aria-label={t.copyAria}
+        className="flex shrink-0 cursor-pointer items-center rounded-lg border border-[var(--deal-ink,rgba(255,255,255,0.15))]/15 bg-[var(--deal-bg,rgba(0,0,0,0.45))]/45 px-2.5 text-[var(--deal-mute,rgba(255,255,255,0.6))] backdrop-blur-sm transition-colors duration-300 hover:border-[var(--deal-accent,#c8f24e)]/60 hover:text-[var(--deal-accent,#c8f24e)]"
+      >
+        {copied ? (
+          <Check className="size-3.5 text-[var(--deal-accent,#c8f24e)]" aria-hidden="true" />
+        ) : (
+          <Copy className="size-3.5" aria-hidden="true" />
+        )}
+      </button>
+    </div>
+  );
+}
+
+/* ── Chips de enlaces externos (muestras desplegadas en línea) ── */
+function LinkChips({ links }: { links: WorkLink[] }) {
+  const t = useCopy(COPY);
+  return (
+    <div className="mt-3 grid w-full max-w-lg gap-2">
+      {links.map((l) => (
+        <a
+          key={l.url}
+          href={l.url}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={t.linkAria(l.label)}
+          className="group/link flex items-center gap-2 rounded-lg border border-[var(--deal-ink,rgba(255,255,255,0.15))]/15 bg-[var(--deal-bg,rgba(0,0,0,0.45))]/45 px-3 py-2 backdrop-blur-sm transition-colors duration-300 hover:border-[var(--deal-accent,#c8f24e)]/60"
+        >
+          <ArrowUpRight
+            className="size-3.5 shrink-0 text-[var(--deal-accent,#c8f24e)]"
+            aria-hidden="true"
+          />
+          <span className="min-w-0 flex-1 truncate font-mono text-[11px] leading-none text-[var(--deal-ink,rgba(255,255,255,0.85))] sm:text-[11.5px]">
+            <SpecialText inView speed={11}>
+              {l.label}
+            </SpecialText>
+          </span>
+          {l.tag ? (
+            <span className="shrink-0 rounded-full bg-[var(--deal-ink,rgba(255,255,255,0.1))]/10 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-[var(--deal-mute,rgba(255,255,255,0.55))] transition-colors duration-300 group-hover/link:bg-[var(--deal-accent,#c8f24e)]/15 group-hover/link:text-[var(--deal-accent,#c8f24e)]">
+              <SpecialText inView delay={0.3}>
+                {l.tag}
+              </SpecialText>
+            </span>
+          ) : null}
+        </a>
+      ))}
+    </div>
+  );
+}
+/** Contenido de una carta de proyecto. Conserva la estética original
+ *  (imagen de vista previa, datos y enlace) y usa variables --deal-*
+ *  para que el relleno de luz del CardDeal funcione. */
 function ProjectCardFace({
   work,
   index,
-  repoLabel,
+  total,
 }: {
   work: Work;
   index: number;
-  repoLabel: string;
+  total: number;
 }) {
   return (
-    <div className="h-full w-full bg-[var(--deal-bg,#f5f5f3)] text-[var(--deal-ink,#0f1011)] [container-type:size]">
-      <div className="flex h-full flex-col justify-between p-[7cqw]">
-        {/* top row: index + niche */}
-        <div className="flex items-start justify-between gap-[3cqw]">
-          <span className="font-num text-[3.8cqw] font-medium leading-none tracking-[0.08em] text-[var(--deal-mute,#5c5f63)]">
-            0{index + 1}
-          </span>
-          <span className="max-w-[60%] text-right text-[3cqw] font-medium leading-[1.2] tracking-[0.14em] uppercase text-[var(--deal-mute,#5c5f63)]">
-            {work.niche}
-          </span>
-        </div>
+    <div className="relative h-full w-full overflow-hidden bg-[var(--deal-bg,#0f1011)] text-[var(--deal-ink,#ffffff)] [container-type:size]">
+      {/* visual: capturas reales flotantes (demo), muestra de diseño web en marco de navegador, o imagen de fondo */}
+      {work.shots ? (
+        <>
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "radial-gradient(62% 42% at 72% 8%, color-mix(in srgb, var(--deal-accent, #c8f24e) 18%, transparent), transparent 70%), radial-gradient(52% 32% at 12% 92%, color-mix(in srgb, var(--deal-accent, #c8f24e) 8%, transparent), transparent 70%), var(--deal-bg, #0f1011)",
+            }}
+            aria-hidden="true"
+          />
+          <div className="absolute inset-0">
+            {work.shots.map((shot, k) => (
+              <img
+                key={shot}
+                src={shot}
+                alt={work.shotAlts?.[k] ?? ""}
+                loading="lazy"
+                decoding="async"
+                draggable={false}
+                className={`absolute w-[43%] max-w-[240px] rounded-xl border border-[var(--deal-ink,#ffffff)]/15 object-cover object-top shadow-[0_28px_56px_-18px_rgba(0,0,0,0.75)] ${
+                  k === 0
+                    ? "left-[5%] top-[7%] -rotate-2"
+                    : "right-[5%] top-[11%] rotate-2"
+                }`}
+              />
+            ))}
+          </div>
+        </>
+      ) : work.mockup ? (
+        <>
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "radial-gradient(60% 42% at 50% 24%, rgba(251,146,60,0.14), transparent 70%), radial-gradient(52% 32% at 10% 94%, color-mix(in srgb, var(--deal-accent, #c8f24e) 8%, transparent), transparent 70%), var(--deal-bg, #0f1011)",
+            }}
+            aria-hidden="true"
+          />
+          <a
+            href={work.mockup.url}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={work.mockup.host}
+            className="group/mock absolute left-1/2 top-[7%] block w-[94%] max-w-[680px] -translate-x-1/2 -rotate-[1.6deg] overflow-hidden rounded-xl border border-[var(--deal-ink,#ffffff)]/15 bg-[#17181a] shadow-[0_36px_72px_-20px_rgba(0,0,0,0.8)] transition-all duration-500 hover:rotate-0 hover:border-[var(--deal-accent,#c8f24e)]/50 sm:top-[8%] sm:w-[90%]"
+          >
+            {/* barra de navegador */}
+            <span className="flex items-center gap-2 border-b border-white/10 px-3 py-2">
+              <span className="flex gap-1.5" aria-hidden="true">
+                <span className="size-2 rounded-full bg-white/25" />
+                <span className="size-2 rounded-full bg-white/25" />
+                <span className="size-2 rounded-full bg-white/25" />
+              </span>
+              <span className="ml-1 min-w-0 flex-1 truncate rounded-md bg-black/45 px-2.5 py-1 text-center font-mono text-[9.5px] leading-none text-white/55 sm:text-[10.5px]">
+                <SpecialText inView speed={11}>
+                  {work.mockup.host}
+                </SpecialText>
+              </span>
+              <ArrowUpRight
+                className="size-3.5 shrink-0 text-white/35 transition-colors duration-300 group-hover/mock:text-[var(--deal-accent,#c8f24e)]"
+                aria-hidden="true"
+              />
+            </span>
+            <img
+              src={work.mockup.img}
+              alt={work.mockup.alt}
+              loading="lazy"
+              decoding="async"
+              draggable={false}
+              className="block w-full select-none"
+            />
+          </a>
+        </>
+      ) : (
+        <img
+          src={work.img}
+          alt={work.alt ?? ""}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          className="absolute inset-0 h-full w-full select-none object-cover"
+        />
+      )}
 
-        {/* bottom: year + name + desc + link */}
-        <div className="flex flex-col">
-          <p className="text-[2.9cqw] font-medium tracking-[0.18em] uppercase text-[var(--deal-mute,#5c5f63)]">
+      {/* scrim: se tiñe con --deal-bg para que el relleno de luz sea visible */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "linear-gradient(to top, color-mix(in srgb, var(--deal-bg, #0f1011) 65%, transparent) 0%, color-mix(in srgb, var(--deal-bg, #0f1011) 5%, transparent) 50%, color-mix(in srgb, var(--deal-bg, #0f1011) 25%, transparent) 100%)",
+        }}
+      />
+
+      {/* índice */}
+      <span className="font-num absolute right-[5.5cqw] top-[5.5cqw] text-[3.2cqw] font-medium text-[var(--deal-mute,rgba(255,255,255,0.8))]">
+        0{index + 1}{" "}
+        <span className="opacity-50">/ 0{total}</span>
+      </span>
+
+      {/* nombre + metadatos */}
+      <div className="absolute inset-x-0 bottom-0 p-[5.5cqw]">
+        <div className="flex items-center gap-[2.2cqw]">
+          <span className="rounded-full bg-[var(--deal-accent,#c8f24e)] px-[2.8cqw] py-[0.9cqw] text-[2.6cqw] font-semibold text-[var(--deal-accent-ink,#0f1011)]">
+            <SpecialText inView>{work.niche}</SpecialText>
+          </span>
+          <span className="font-num text-[2.8cqw] font-medium text-[var(--deal-mute,rgba(255,255,255,0.72))]">
             {work.year}
-          </p>
-          <h3 className="mt-[2.2cqw] max-w-[96%] text-[9.2cqw] leading-[0.92] font-semibold tracking-[-0.04em] [text-wrap:balance]">
-            {work.name}
-          </h3>
-          <p className="mt-[3.2cqw] max-w-[90%] text-[3.45cqw] leading-[1.45] text-[var(--deal-mute,#5c5f63)]">
-            {work.desc}
-          </p>
-
-          {work.repo ? (
-            <a
-              href={`https://github.com/${work.repo}`}
-              target="_blank"
-              rel="noreferrer"
-              className="pointer-events-auto mt-[4cqw] inline-flex w-fit items-center gap-[1.2cqw] text-[3cqw] font-medium tracking-[0.01em] text-[var(--deal-ink,#0f1011)] underline decoration-[var(--deal-mute,#5c5f63)]/35 underline-offset-[0.9cqw] transition-opacity hover:opacity-70"
-            >
-              <span>{repoLabel}</span>
-              <ArrowUpRight className="size-[3cqw] shrink-0" aria-hidden="true" />
-            </a>
-          ) : work.links && work.links.length > 0 ? (
-            <div className="mt-[4cqw] flex flex-wrap gap-x-[3cqw] gap-y-[1.5cqw]">
-              {work.links.map((l) => (
-                <a
-                  key={l.url}
-                  href={l.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="pointer-events-auto inline-flex items-center gap-[1cqw] text-[2.8cqw] font-medium tracking-[0.01em] text-[var(--deal-ink,#0f1011)] underline decoration-[var(--deal-mute,#5c5f63)]/35 underline-offset-[0.9cqw] transition-opacity hover:opacity-70"
-                >
-                  <span className="max-w-[38cqw] truncate">{l.label.replace(/^https?:\/\/(www\.)?/, "")}</span>
-                  <ArrowUpRight className="size-[2.8cqw] shrink-0" aria-hidden="true" />
-                </a>
-              ))}
-            </div>
-          ) : null}
+          </span>
         </div>
+        <h3 className="mt-[2.4cqw] text-[5.8cqw] font-medium leading-none tracking-tight text-[var(--deal-ink,#ffffff)]">
+          {work.name}
+        </h3>
+        <p className="mt-[2cqw] line-clamp-3 max-w-[82%] text-[3cqw] leading-[1.45] text-[var(--deal-mute,rgba(255,255,255,0.75))]">
+          {work.desc}
+        </p>
+        {work.repo ? <RepoChip repo={work.repo} /> : null}
+        {work.links ? <LinkChips links={work.links} /> : null}
       </div>
     </div>
   );
 }
 
-function buildCards(works: Work[], repoLabel: string): DealCard[] {
+function buildCards(works: Work[]): DealCard[] {
   return works.map((work, index) => ({
     label: `${work.name} — ${work.niche} (${work.year}). ${work.desc}`,
-    content: <ProjectCardFace work={work} index={index} repoLabel={repoLabel} />,
+    content: <ProjectCardFace work={work} index={index} total={works.length} />,
   }));
 }
 
@@ -317,7 +483,7 @@ export function Works() {
   const lang = useLang();
   const t = COPY[lang];
   const works = WORKS[lang];
-  const cards = buildCards(works, t.repoLabel);
+  const cards = buildCards(works);
 
   return (
     <section id="proyectos" className="bg-paper">
@@ -328,9 +494,9 @@ export function Works() {
         tintInk="#0f1011"
         curl={100}
         columns={2}
-        aspect={0.72}
+        aspect={0.8}
         length={3.8}
-        headroom={0.18}
+        headroom={0.16}
         footroom={0.1}
         className="z-40 bg-[#0f1011]"
       >
