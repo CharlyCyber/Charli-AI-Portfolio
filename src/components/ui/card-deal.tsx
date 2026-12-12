@@ -189,6 +189,7 @@ export function CardDeal({
     const layout = () => {
       W = pane.clientWidth;
       H = pane.clientHeight;
+      if (W < 10 || H < 10) return;
       const { columns, aspect, length, headroom, footroom } = settings.current;
       // Phones get one column at full width; when that's taller than the screen the section grows and the stack
       // scrolls up as the cards land, so every card is seen arriving.
@@ -235,6 +236,10 @@ export function CardDeal({
     const frame = (now: number) => {
       const dt = Math.min(0.05, (now - then) / 1000);
       then = now;
+      if (grid.length !== n || W < 10 || H < 10) {
+        running = false;
+        return;
+      }
       const { curl } = settings.current;
 
       const rect = sec.getBoundingClientRect();
@@ -289,8 +294,8 @@ export function CardDeal({
         const flat = bend < 0.25;
         (el.children[0] as HTMLElement).style.visibility = flat ? "hidden" : "";
         (el.children[1] as HTMLElement).style.visibility = flat ? "" : "hidden";
-        el.style.setProperty("--r", (inner * (s < 0 ? 1 : 0) + outer * (s < 0 ? 0 : 1)).toFixed(3));
-        el.style.setProperty("--l", (outer * (s < 0 ? 1 : 0) + inner * (s < 0 ? 0 : 1)).toFixed(3));
+        el.style.setProperty("--r", (s < 0 ? inner : outer).toFixed(3));
+        el.style.setProperty("--l", (s < 0 ? outer : inner).toFixed(3));
         const face =
           Math.cos((ry * Math.PI) / 180) * Math.cos((rx * Math.PI) / 180);
         el.style.setProperty("--sh", (0.35 * (1 - face * face)).toFixed(3));

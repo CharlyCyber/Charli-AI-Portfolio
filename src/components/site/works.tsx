@@ -276,9 +276,7 @@ function RepoChip({ repo }: { repo: string }) {
       >
         <Terminal className="size-3.5 shrink-0 text-[var(--deal-accent,#c8f24e)]" aria-hidden="true" />
         <code className="min-w-0 flex-1 truncate font-mono text-[11px] leading-none text-[var(--deal-ink,rgba(255,255,255,0.85))] sm:text-[11.5px]">
-          <SpecialText inView speed={10}>
-            {cmd}
-          </SpecialText>
+          {cmd}
         </code>
         <ArrowUpRight
           className="ml-auto hidden size-3.5 shrink-0 text-[var(--deal-mute,rgba(255,255,255,0.4))] transition-colors duration-300 group-hover/repo:text-[var(--deal-accent,#c8f24e)] sm:block"
@@ -320,15 +318,11 @@ function LinkChips({ links }: { links: WorkLink[] }) {
             aria-hidden="true"
           />
           <span className="min-w-0 flex-1 truncate font-mono text-[11px] leading-none text-[var(--deal-ink,rgba(255,255,255,0.85))] sm:text-[11.5px]">
-            <SpecialText inView speed={11}>
-              {l.label}
-            </SpecialText>
+            {l.label}
           </span>
           {l.tag ? (
             <span className="shrink-0 rounded-full bg-[var(--deal-ink,rgba(255,255,255,0.1))]/10 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-[var(--deal-mute,rgba(255,255,255,0.55))] transition-colors duration-300 group-hover/link:bg-[var(--deal-accent,#c8f24e)]/15 group-hover/link:text-[var(--deal-accent,#c8f24e)]">
-              <SpecialText inView delay={0.3}>
-                {l.tag}
-              </SpecialText>
+              {l.tag}
             </span>
           ) : null}
         </a>
@@ -367,7 +361,7 @@ function ProjectCardFace({
                 key={shot}
                 src={shot}
                 alt={work.shotAlts?.[k] ?? ""}
-                loading="lazy"
+                loading="eager"
                 decoding="async"
                 draggable={false}
                 className={`absolute w-[43%] max-w-[240px] rounded-xl border border-[var(--deal-ink,#ffffff)]/15 object-cover object-top shadow-[0_28px_56px_-18px_rgba(0,0,0,0.75)] ${
@@ -404,9 +398,7 @@ function ProjectCardFace({
                 <span className="size-2 rounded-full bg-white/25" />
               </span>
               <span className="ml-1 min-w-0 flex-1 truncate rounded-md bg-black/45 px-2.5 py-1 text-center font-mono text-[9.5px] leading-none text-white/55 sm:text-[10.5px]">
-                <SpecialText inView speed={11}>
-                  {work.mockup.host}
-                </SpecialText>
+                {work.mockup.host}
               </span>
               <ArrowUpRight
                 className="size-3.5 shrink-0 text-white/35 transition-colors duration-300 group-hover/mock:text-[var(--deal-accent,#c8f24e)]"
@@ -416,7 +408,7 @@ function ProjectCardFace({
             <img
               src={work.mockup.img}
               alt={work.mockup.alt}
-              loading="lazy"
+              loading="eager"
               decoding="async"
               draggable={false}
               className="block w-full select-none"
@@ -427,7 +419,7 @@ function ProjectCardFace({
         <img
           src={work.img}
           alt={work.alt ?? ""}
-          loading="lazy"
+          loading="eager"
           decoding="async"
           draggable={false}
           className="absolute inset-0 h-full w-full select-none object-cover"
@@ -453,7 +445,7 @@ function ProjectCardFace({
       <div className="absolute inset-x-0 bottom-0 p-[5.5cqw]">
         <div className="flex items-center gap-[2.2cqw]">
           <span className="rounded-full bg-[var(--deal-accent,#c8f24e)] px-[2.8cqw] py-[0.9cqw] text-[2.6cqw] font-semibold text-[var(--deal-accent-ink,#0f1011)]">
-            <SpecialText inView>{work.niche}</SpecialText>
+            {work.niche}
           </span>
           <span className="font-num text-[2.8cqw] font-medium text-[var(--deal-mute,rgba(255,255,255,0.72))]">
             {work.year}
