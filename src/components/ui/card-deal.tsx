@@ -57,6 +57,8 @@ function Face({ card }: { card: DealCard }) {
           ["--deal-ink" as string]: "var(--tint-ink)",
           ["--deal-mute" as string]:
             "color-mix(in srgb, var(--tint-ink) 72%, transparent)",
+          ["--deal-accent" as string]: "var(--tint-ink)",
+          ["--deal-accent-ink" as string]: "var(--tint)",
           maskImage:
             "radial-gradient(circle at 100% 0%, #000 calc(var(--fill) * 150% - 40%), transparent calc(var(--fill) * 150%))",
           WebkitMaskImage:
