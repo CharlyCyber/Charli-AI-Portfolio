@@ -62,9 +62,12 @@ const windowFor = (index: number, total: number) => ({
   to: index / total,
 });
 
-/** How far a card has been covered by the ones above it, 0 (nothing over it) to 1 (fully covered). */
+/** How far a card has been covered by the ones above it, 0 (nothing over it) to 1 (fully covered).
+ *  A card is covered while the NEXT one rises over it (windowFor(index + 1)), so it
+ *  lands at full opacity and only dims once the following card comes over it. The
+ *  last card is never covered. */
 const coveredBy = (index: number, total: number, p: MotionValue<number>) =>
-  useTransform(p, [windowFor(index, total).from, windowFor(index, total).to], [0, 1]);
+  useTransform(p, [windowFor(index + 1, total).from, windowFor(index + 1, total).to], [0, 1]);
 
 /* ------------------------------------------------------------------ */
 /*  Visit button                                                       */
@@ -96,11 +99,11 @@ function Visit({
         <path d="M0 28V0C0 15.46 12.54 28 28 28H0Z" fill={ground} />
       </svg>
 
-      <span className="flex flex-col justify-center gap-1 py-3 pl-5 pr-4 text-left sm:py-4 sm:pl-7 sm:pr-5">
+      <span className="flex min-w-0 flex-col justify-center gap-1 py-3 pl-5 pr-4 text-left sm:py-4 sm:pl-7 sm:pr-5">
         <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-400">{label}</span>
-        <span className="flex items-baseline gap-2">
-          <span className="text-sm font-semibold leading-none sm:text-base">{project.name}</span>
-          <span className="hidden text-xs leading-none text-neutral-400 sm:inline">{display}</span>
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span className="shrink-0 text-sm font-semibold leading-none sm:text-base">{project.name}</span>
+          <span className="hidden min-w-0 max-w-[260px] truncate text-xs leading-none text-neutral-400 sm:inline-block">{display}</span>
         </span>
       </span>
 
@@ -159,8 +162,12 @@ function Card({
         className="relative w-[min(92vw,1200px)] will-change-transform [transform-style:preserve-3d]"
       >
         <div className="relative flex flex-col overflow-hidden rounded-[24px] bg-white shadow-[0_40px_90px_-30px_rgba(15,23,42,0.45)] sm:rounded-[36px]">
-          <div className="relative aspect-[4/5] w-full overflow-hidden sm:aspect-[16/10]">
-            <img src={project.image} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          {/* La captura se encuadra entera (object-contain) sobre un
+              lienzo neutro: sin recortes ni zoom, sea cual sea su
+              proporción. El max-h evita que la tarjeta (imagen +
+              botón) supere el viewport en pantallas bajas. */}
+          <div className="relative aspect-[4/5] max-h-[76svh] w-full overflow-hidden bg-neutral-100 sm:aspect-[16/10]">
+            <img src={project.image} alt="" className="absolute inset-0 h-full w-full object-contain" />
           </div>
 
           <Visit project={project} ground={ground} label={visitLabel} />
