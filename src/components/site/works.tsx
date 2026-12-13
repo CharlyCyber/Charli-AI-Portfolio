@@ -5,8 +5,8 @@
    Los 4 proyectos se presentan con CardDeal (ui/card-deal.tsx):
    al hacer scroll, cada tarjeta sube desde su esquina inferior,
    rizada como una hoja al viento y llena de luz lima, y se
-   aplana en su celda de la cuadrícula (2×2 en escritorio, pila
-   en móvil). La luz tras la cuadrícula sigue al puntero.
+   aplana en su celda. La secuencia se presenta en una sola pila
+   tanto en escritorio como en móvil. La luz sigue al puntero.
    Adaptaciones de integración:
    · la cara de cada tarjeta es 100 % presentacional (el efecto
      la dibuja ~26 veces): imagen inset + panel sólido en
@@ -455,7 +455,7 @@ function DealWorks({ works }: { works: Work[] }) {
   return (
     <CardDeal
       cards={cards}
-      columns={2}
+      columns={1}
       aspect={0.72}
       radius={28}
       length={isMobile ? 2.2 : 3.6}
