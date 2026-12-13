@@ -14,8 +14,8 @@
    prop `background` del HorizontalScroll; las palabras gigantes son
    text-paper y las tarjetas de info usan la paleta papel sobre ese
    fondo oscuro. El header (título «Quién soy» envuelto en el trazo
-   manuscrito scrubbed de HandWrittenTitle) y el footer (solo la
-   cita) permanecen sobre papel claro, FUERA del fondo oscuro.
+   manuscrito scrubbed de HandWrittenTitle) permanece sobre papel
+   claro; el footer de cierre funde la cita hacia el negro de Proyectos.
    Textos en español por defecto, con versión en inglés (v1.51).
    ──────────────────────────────────────────────────────────────── */
 
@@ -326,9 +326,9 @@ export function AboutHorizontal() {
           </HandWrittenTitle>
         </>
       }
-      footerClassName="grid place-content-center gap-3 bg-paper px-6 py-16 text-center text-ink"
+      footerClassName="grid place-content-center gap-3 bg-[linear-gradient(180deg,#0f1011_0%,#292b2d_48%,#0f1011_100%)] px-6 py-20 text-center text-paper sm:py-24"
       footer={
-        <p className="mx-auto max-w-xl text-[15px] font-medium leading-relaxed text-ink/80 sm:text-base">
+        <p className="mx-auto max-w-xl text-[15px] font-medium leading-relaxed text-paper/85 sm:text-base">
           {t.quote}
         </p>
       }

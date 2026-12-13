@@ -554,7 +554,7 @@ export function Works() {
   const lang = useLang();
   const t = COPY[lang];
   return (
-    <section id="proyectos" className="pb-20 pt-10 sm:pb-28 sm:pt-14">
+    <section id="proyectos" className="bg-ink pb-20 pt-0 sm:pb-28">
       {/* El título visible vive dentro de la banda oscura, como
           frase de entrada del reparto; el h2 queda para lectores
           de pantalla y SEO. */}
