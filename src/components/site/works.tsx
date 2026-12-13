@@ -2,24 +2,24 @@
 
 /* ────────────────────────────────────────────────────────────────
    Works — "Proyectos destacados".
-   Los 4 proyectos se presentan en baraja con ProjectDeck
-   (ui/scroll-stacking-cards.tsx): al hacer scroll, cada tarjeta
-   (captura real del proyecto a sangre completa) sube en 3D
-   desde abajo, se aplana y enfoca al aterrizar en el centro, y
-   las de debajo se inclinan, se hunden y se atenúan bajo la
-   siguiente. La esquina inferior derecha se recorta para el
-   botón «Visitar» (nombre + dirección + flecha en lima).
+   Los 4 proyectos se presentan con CardDeal (ui/card-deal.tsx):
+   al hacer scroll, cada tarjeta sube desde su esquina inferior,
+   rizada como una hoja al viento y llena de luz lima, y se
+   aplana en su celda. La secuencia se presenta en una sola pila
+   tanto en escritorio como en móvil. La luz sigue al puntero.
    Adaptaciones de integración:
-   · la baraja es presentacional: el índice accesible bajo la
-     baraja conserva los enlaces reales (clonación, segunda
-     web) y las descripciones, una sola vez en el DOM
-   · sin GSAP en esta sección: ProjectDeck es scroll nativo
-     (useScroll de motion) y convive con el Lenis global sin
-     sincronía manual
-   · la galería Motion sigue bajo el índice, sobre papel
+   · la cara de cada tarjeta es 100 % presentacional (el efecto
+     la dibuja ~26 veces): imagen inset + panel sólido en
+     --deal-bg para que el relleno lima se vea, texto plano
+   · los enlaces reales (repo / webs) viven en el índice
+     accesible bajo la cuadrícula, una sola vez en el DOM
+   · sin GSAP en esta sección: CardDeal es scroll nativo y
+     convive con el Lenis global sin sincronía manual
+   · la banda oscura conserva su nivel de apilamiento sobre
+     las tarjetas y la galería Motion
    ──────────────────────────────────────────────────────────────── */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { motion } from "framer-motion";
 import {
   ArrowUpRight,
@@ -27,10 +27,10 @@ import {
   Copy,
   Terminal,
 } from "lucide-react";
-import { MaskLines, Reveal } from "./anim";
+import { Reveal } from "./anim";
 import { SpecialText } from "@/components/ui/special-text";
 import { LazyVideo } from "@/components/ui/lazy-video";
-import { ProjectDeck, type Project } from "@/components/ui/scroll-stacking-cards";
+import { CardDeal, type DealCard } from "@/components/ui/card-deal";
 import { useCopy, useLang, type Lang } from "@/lib/i18n";
 
 type WorkLink = {
@@ -200,13 +200,9 @@ const WORKS: Record<Lang, Work[]> = {
 };
 
 const COPY: Record<Lang, {
-  eyebrow: string;
-  title1: string;
-  title2: string;
-  visitLabel: string;
-  deckFooterLead: string;
-  deckFooterLink: string;
-  deckFooterAria: string;
+  title: string;
+  dealLine1: string;
+  dealLine2: string;
   motionTitle: string;
   motionDesc: string;
   motionChip: string;
@@ -215,13 +211,9 @@ const COPY: Record<Lang, {
   linkAria: (label: string) => string;
 }> = {
   es: {
-    eyebrow: "Portafolio",
-    title1: "Proyectos",
-    title2: "destacados",
-    visitLabel: "Visitar",
-    deckFooterLead: "El próximo podría ser",
-    deckFooterLink: "el tuyo",
-    deckFooterAria: "Empezar un proyecto por WhatsApp",
+    title: "Proyectos destacados",
+    dealLine1: "Proyectos",
+    dealLine2: "Destacados",
     motionTitle: "Motion & Diseño Gráfico",
     motionDesc:
       "Collage en movimiento con piezas de diseño gráfico seleccionadas: carteles, flyers y sistemas visuales para marcas reales.",
@@ -231,13 +223,9 @@ const COPY: Record<Lang, {
     linkAria: (label) => `Abrir ${label} en una pestaña nueva`,
   },
   en: {
-    eyebrow: "Portfolio",
-    title1: "Featured",
-    title2: "projects",
-    visitLabel: "Visit",
-    deckFooterLead: "Yours could be",
-    deckFooterLink: "next",
-    deckFooterAria: "Start a project on WhatsApp",
+    title: "Featured projects",
+    dealLine1: "Featured",
+    dealLine2: "Projects",
     motionTitle: "Motion & Graphic Design",
     motionDesc:
       "A moving collage of selected graphic design work: posters, flyers and visual systems for real brands.",
@@ -346,69 +334,179 @@ function LinkChips({ links }: { links: WorkLink[] }) {
   );
 }
 
-/* ── Los proyectos en baraja con ProjectDeck ───────────────────
-   Cada tarjeta es la captura real del proyecto con su botón
-   «Visitar» (repo en GitHub o web desplegada). El acento es el
-   lima de marca en todos: la flecha sobre blanco. El pie de
-   cierre (children) sube sobre la última tarjeta con el fondo
-   de la pista y enlaza a WhatsApp. */
-const DECK_GROUND = "#E7E8EA";
+/* ── Cara de tarjeta (presentacional: se dibuja ~50 veces) ─────
+   Panel sólido en --deal-bg con la imagen inset arriba: así el
+   relleno de luz lima se ve al volar y se drena al aterrizar.
+   Sin enlaces, botones ni hooks; alt vacío porque el texto real
+   va en la lista sr-only de CardDeal y en el índice inferior. */
+function WorkFace({ work, index, total }: { work: Work; index: number; total: number }) {
+  return (
+    <div className="h-full w-full bg-[var(--deal-bg,#17181a)] text-[var(--deal-ink,#ffffff)] [container-type:size]">
+      <div className="flex h-full flex-col gap-[3.2cqw] p-[5cqw]">
+        <div className="relative min-h-0 flex-1 overflow-hidden rounded-[3.5cqw]">
+          {work.shots ? (
+            <div className="flex h-full gap-[2cqw]">
+              {work.shots.map((shot) => (
+                <img
+                  key={shot}
+                  src={dealImg(shot, 384)}
+                  alt=""
+                  aria-hidden="true"
+                  loading={index === 0 ? "eager" : "lazy"}
+                  fetchPriority={index === 0 ? "high" : "low"}
+                  decoding="async"
+                  draggable={false}
+                  className="h-full w-1/2 select-none rounded-[3.5cqw] object-cover object-top"
+                />
+              ))}
+            </div>
+          ) : (
+            <img
+              src={dealImg(work.mockup ? work.mockup.img : (work.img ?? ""), 640)}
+              alt=""
+              aria-hidden="true"
+              loading={index === 0 ? "eager" : "lazy"}
+              fetchPriority={index === 0 ? "high" : "low"}
+              decoding="async"
+              draggable={false}
+              className="absolute inset-0 h-full w-full select-none object-cover object-top"
+            />
+          )}
+        </div>
+        <div>
+          <div className="flex items-center gap-[2.4cqw]">
+            <span className="rounded-full bg-[var(--deal-ink,#ffffff)] px-[2.8cqw] py-[1cqw] text-[clamp(10px,2.6cqw,12px)] font-semibold leading-none text-[var(--deal-bg,#17181a)]">
+              {work.niche}
+            </span>
+            <span className="font-num text-[clamp(11px,2.8cqw,13px)] font-medium text-[var(--deal-mute,rgba(255,255,255,0.62))]">
+              {work.year}
+            </span>
+            <span className="font-num ml-auto text-[clamp(11px,2.8cqw,13px)] font-medium text-[var(--deal-mute,rgba(255,255,255,0.62))]">
+              0{index + 1} / 0{total}
+            </span>
+          </div>
+          <p className="mt-[2.6cqw] text-[clamp(20px,5.4cqw,32px)] font-medium leading-none tracking-tight">
+            {work.name}
+          </p>
+          <p className="mt-[2cqw] line-clamp-2 max-w-[92%] text-[clamp(11.5px,3.4cqw,15px)] leading-snug text-[var(--deal-mute,rgba(255,255,255,0.62))]">
+            {work.desc}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
-function DeckWorks({ works }: { works: Work[] }) {
+/* ── Los proyectos repartidos con CardDeal ───────────────────── */
+function DealWorks({ works }: { works: Work[] }) {
   const t = useCopy(COPY);
-  const projects = useMemo<Project[]>(
+  /* Montaje diferido: CardDeal (200→104 caras, imágenes) no entra
+     en el HTML inicial ni hidrata hasta acercarse al viewport;
+     el índice inferior cubre SEO/no-JS. El placeholder reserva la
+     altura de la sección para no desplazar lo que sigue. */
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
+  const isMobile = useSyncExternalStore(
+    (onChange) => {
+      const mq = matchMedia(
+        "(max-width: 639px), (pointer: coarse) and (max-width: 900px)",
+      );
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    },
     () =>
-      works.map((work) => ({
-        name: work.name,
-        summary: work.desc,
-        url: work.repo
-          ? `https://github.com/${work.repo}`
-          : (work.mockup?.url ?? "#"),
-        display: work.repo
-          ? `github.com/${work.repo}`
-          : work.mockup?.host,
-        /* Captura vía el optimizador de Next (WebP, q=75): la
-           tarjeta se muestra grande en escritorio. */
-        image: dealImg(
-          work.mockup ? work.mockup.img : (work.img ?? work.shots?.[0] ?? ""),
-          1200,
-        ),
-        accent: "#9fd600",
+      matchMedia("(max-width: 639px), (pointer: coarse) and (max-width: 900px)")
+        .matches,
+    () => false,
+  );
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setMounted(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "200% 0px" },
+    );
+    io.observe(host);
+    return () => io.disconnect();
+  }, []);
+  const cards = useMemo<DealCard[]>(
+    () =>
+      works.map((work, i) => ({
+        label: `${work.name} (${work.niche}, ${work.year}): ${work.desc}`,
+        content: <WorkFace work={work} index={i} total={works.length} />,
       })),
     [works],
   );
 
+  if (!mounted) {
+    return (
+      <div
+        ref={hostRef}
+        aria-hidden="true"
+        className="bg-ink"
+        style={{ height: isMobile ? "calc(2.2 * 100svh)" : "calc(3.6 * 100svh)" }}
+      />
+    );
+  }
+
   return (
-    <ProjectDeck
-      projects={projects}
-      ground={DECK_GROUND}
-      visitLabel={t.visitLabel}
+    <CardDeal
+      cards={cards}
+      columns={1}
+      aspect={0.72}
+      radius={28}
+      length={isMobile ? 2.2 : 3.6}
+      tint="#c8f24e"
+      tintInk="#0f1011"
+      curl={isMobile ? 55 : 100}
+      strips={isMobile ? 2 : 12}
+      lite={isMobile}
+      headroom={0.1}
+      footroom={0.1}
     >
-      {/* Cierre de la baraja: sube sobre la última tarjeta con
-          el fondo de la pista y enlaza a WhatsApp. */}
-      <footer
-        className="relative z-10 flex h-svh flex-col items-center justify-center px-6 text-center"
-        style={{ background: DECK_GROUND }}
+      {/* Banda oscura de marca: un resplandor lima sube desde
+          abajo según aterrizan las tarjetas y el pie se funde
+          con el papel de la galería Motion. */}
+      <div className="absolute inset-0 bg-ink" />
+      <div
+        className="absolute inset-x-[-20%] bottom-0 hidden h-[110svh] sm:block"
+        style={{
+          opacity: "calc(0.08 + var(--form) * 0.92)",
+          translate: "0 calc((1 - var(--form)) * 18svh)",
+        }}
+        aria-hidden="true"
       >
-        <p className="text-balance text-3xl font-medium tracking-tight text-neutral-900 sm:text-5xl">
-          {t.deckFooterLead}{" "}
-          <a
-            href="https://wa.me/5353463755"
-            target="_blank"
-            rel="noreferrer"
-            aria-label={t.deckFooterAria}
-            className="group inline-flex items-center gap-1 underline decoration-neutral-300 decoration-2 underline-offset-8 transition-colors duration-300 hover:decoration-neutral-900"
-          >
-            {t.deckFooterLink}
-            <ArrowUpRight
-              className="size-[0.72em] transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-              aria-hidden="true"
-            />
-          </a>
-          .
+        <div className="absolute inset-0 bg-[radial-gradient(55%_62%_at_50%_100%,#f4ffd6_0%,#e2f98a_16%,#c8f24e_32%,#9fd600_46%,#5c7a12_64%,#24300a_82%,transparent_96%)]" />
+      </div>
+      <div
+        className="absolute inset-x-0 bottom-0 h-[24svh] bg-[linear-gradient(180deg,rgba(255,255,255,0)_0%,rgba(255,255,255,0.1)_25%,rgba(255,255,255,0.4)_55%,rgba(255,255,255,0.85)_82%,#fff_100%)]"
+        style={{ opacity: "clamp(0, (var(--form) - 0.6) * 2.5, 1)" }}
+        aria-hidden="true"
+      />
+      {/* Frase de entrada: llena la primera pantalla oscura y se
+          levanta, difumina y desvanece cuando la primera tarjeta
+          empieza a subir. */}
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5 pb-[6svh] text-center motion-reduce:hidden">
+        <p
+          className="text-[clamp(2.4rem,6vw,4.5rem)] font-medium leading-[1.02] tracking-[-0.035em] text-white text-balance"
+          style={{
+            opacity: "clamp(0, 1 - (var(--p) - 0.01) * 11, 1)",
+            translate: "0 calc(clamp(0, var(--p) - 0.01, 0.1) * -60svh)",
+            filter: isMobile
+              ? undefined
+              : "blur(calc(clamp(0, var(--p) - 0.01, 0.1) * 60px))",
+          }}
+        >
+          <span className="block">{t.dealLine1}</span>
+          <span className="block text-white/55">{t.dealLine2}</span>
         </p>
-      </footer>
-    </ProjectDeck>
+      </div>
+    </CardDeal>
   );
 }
 
@@ -456,25 +554,15 @@ export function Works() {
   const lang = useLang();
   const t = COPY[lang];
   return (
-    <section id="proyectos" className="bg-paper pb-20 pt-20 sm:pb-28 sm:pt-28">
-      <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
-        <Reveal>
-          <p className="label-caps">
-            <SpecialText inView speed={15}>
-              {t.eyebrow}
-            </SpecialText>
-          </p>
-        </Reveal>
-        <MaskLines
-          as="h2"
-          className="display-2 mt-5 max-w-4xl"
-          lines={[<>{t.title1}</>, <>{t.title2}</>]}
-        />
-      </div>
+    <section id="proyectos" className="bg-ink pb-20 pt-0 sm:pb-28">
+      {/* El título visible vive dentro de la banda oscura, como
+          frase de entrada del reparto; el h2 queda para lectores
+          de pantalla y SEO. */}
+      <h2 className="sr-only">{t.title}</h2>
 
-      {/* ── Los 4 proyectos en baraja con ProjectDeck ── */}
-      <div className="relative z-40 mt-10 overflow-x-clip sm:mt-14">
-        <DeckWorks works={WORKS[lang]} />
+      {/* ── Los 4 proyectos repartidos con CardDeal ── */}
+      <div className="relative z-40 overflow-x-clip bg-ink">
+        <DealWorks works={WORKS[lang]} />
       </div>
 
       {/* ── Índice con los enlaces reales de cada proyecto ── */}
