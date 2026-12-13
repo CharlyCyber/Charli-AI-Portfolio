@@ -3,7 +3,6 @@ import { Loader } from "@/components/site/loader";
 import { Navbar } from "@/components/site/navbar";
 import { LiquidHero } from "@/components/site/liquid-hero";
 import { AboutHorizontal } from "@/components/site/about-horizontal";
-import { ScrollStroke } from "@/components/site/scroll-stroke";
 import { Works } from "@/components/site/works";
 import { Services } from "@/components/site/services";
 import { Autodidact } from "@/components/site/autodidact";
@@ -19,15 +18,8 @@ export default function Home() {
         <Navbar />
         <main className="flex-1">
           <LiquidHero />
-          {/* El trazo que se dibuja con el scroll está FUSIONADO a
-              las secciones: nace sobre el slide 05 · DISEÑO (último
-              del «Quién soy») y desciende integrado en «Proyectos
-              destacados» hasta despedir la sección — sin sección
-              propia intermedia. */}
-          <ScrollStroke>
-            <AboutHorizontal />
-            <Works />
-          </ScrollStroke>
+          <AboutHorizontal />
+          <Works />
           <Services />
           <Autodidact />
           <DarkStatement />

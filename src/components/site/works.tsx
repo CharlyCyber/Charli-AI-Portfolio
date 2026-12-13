@@ -15,8 +15,8 @@
      accesible bajo la cuadrícula, una sola vez en el DOM
    · sin GSAP en esta sección: CardDeal es scroll nativo y
      convive con el Lenis global sin sincronía manual
-   · la banda oscura va a z-40, sobre el trazo de ScrollStroke,
-     igual que la cabecera y la galería Motion
+   · la banda oscura conserva su nivel de apilamiento sobre
+     las tarjetas y la galería Motion
    ──────────────────────────────────────────────────────────────── */
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -352,7 +352,8 @@ function WorkFace({ work, index, total }: { work: Work; index: number; total: nu
                   src={dealImg(shot, 384)}
                   alt=""
                   aria-hidden="true"
-                  loading="eager"
+                  loading={index === 0 ? "eager" : "lazy"}
+                  fetchPriority={index === 0 ? "high" : "low"}
                   decoding="async"
                   draggable={false}
                   className="h-full w-1/2 select-none rounded-[3.5cqw] object-cover object-top"
@@ -364,7 +365,8 @@ function WorkFace({ work, index, total }: { work: Work; index: number; total: nu
               src={dealImg(work.mockup ? work.mockup.img : (work.img ?? ""), 640)}
               alt=""
               aria-hidden="true"
-              loading="eager"
+              loading={index === 0 ? "eager" : "lazy"}
+              fetchPriority={index === 0 ? "high" : "low"}
               decoding="async"
               draggable={false}
               className="absolute inset-0 h-full w-full select-none object-cover object-top"
@@ -462,7 +464,7 @@ function DealWorks({ works }: { works: Work[] }) {
       tint="#c8f24e"
       tintInk="#0f1011"
       curl={isMobile ? 55 : 100}
-      strips={isMobile ? 6 : 12}
+      strips={isMobile ? 2 : 12}
       lite={isMobile}
       headroom={0.1}
       footroom={0.1}
@@ -558,9 +560,7 @@ export function Works() {
           de pantalla y SEO. */}
       <h2 className="sr-only">{t.title}</h2>
 
-      {/* ── Los 4 proyectos repartidos con CardDeal ──
-          z-40: la banda oscura pasa por encima del trazo de
-          ScrollStroke, como la cabecera y la galería Motion. */}
+      {/* ── Los 4 proyectos repartidos con CardDeal ── */}
       <div className="relative z-40 overflow-x-clip bg-ink">
         <DealWorks works={WORKS[lang]} />
       </div>
@@ -568,13 +568,7 @@ export function Works() {
       {/* ── Índice con los enlaces reales de cada proyecto ── */}
       <WorkIndex works={WORKS[lang]} />
 
-      {/* ── Motion gallery: un único vídeo grande horizontal ──
-          `relative z-40` sube esta pantalla por ENCIMA del trazo que
-          se dibuja con el scroll (overlay del ScrollStroke a z-30):
-          la línea pasa por detrás de la pantalla de Motion & Diseño
-          Gráfico. Va en el contenedor (por encima del Reveal, cuyo
-          transform crearía su propio contexto de apilamiento) para
-          competir directamente con el overlay en el contexto raíz. */}
+      {/* ── Motion gallery: un único vídeo grande horizontal ── */}
       <div className="relative z-40 mx-auto mt-6 max-w-[1320px] px-4 sm:mt-8 sm:px-6">
         <MotionCard
           index={WORKS[lang].length}
