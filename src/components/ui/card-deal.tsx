@@ -228,8 +228,8 @@ export function CardDeal({
       W = pane.clientWidth;
       H = pane.clientHeight;
       const { columns, aspect, length, headroom, footroom } = settings.current;
-      // Phones get one column at full width; when that's taller than the screen the section grows and the stack
-      // scrolls up as the cards land, so every card is seen arriving.
+      // Phones get one column at full width; wider layouts use the configured column count. When a stack is
+      // taller than the screen, the section grows and scrolls it up as cards land so every card is seen arriving.
       const phone = W < 640;
       const cols = phone ? 1 : Math.min(columns, n);
       const rows = Math.ceil(n / cols);
