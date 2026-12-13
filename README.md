@@ -29,6 +29,13 @@ servicios, proyectos, tarifas (USD/CUP) y contacto — en español (por defecto)
 > FlowingMenu: React Bits (flowing-menu.tsx, con extensión táctil propia) · Squares:
 > React Bits (squares.tsx)
 
+## ✨ Novedades v1.53 — Tarjetas más ligeras y sin trazo entre secciones
+
+- **Tarjetas en móviles modestos**: se reducen de seis a dos segmentos de curvatura
+  para aliviar el renderizado; solo la primera tarjeta carga sus imágenes con
+  prioridad alta y las demás quedan bajo carga diferida.
+- **Eliminado el trazo de scroll que conectaba «05 · DISEÑO» con Proyectos destacados**, en español e inglés.
+
 ## ✨ Novedades v1.52 — Cambio de idioma fluido (sin congelones)
 
 - **Causa medida** (build de producción, perfil de CPU): al pulsar EN el sitio
