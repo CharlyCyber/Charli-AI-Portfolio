@@ -8,8 +8,9 @@ import { LangProvider } from "@/lib/i18n";
    así que las vistas previas al compartir resolvían la imagen
    contra el sitio equivocado. */
 const SITE_URL = "https://charli-ai-portfolio.vercel.app";
-/* Miniatura al compartir: captura real del hero (1200×630). */
-const SHARE_IMAGE = "/og.jpg";
+/* Miniatura al compartir: hero actual (1200×630). Nombre nuevo
+   para que WhatsApp/redes no reutilicen la miniatura cacheada. */
+const SHARE_IMAGE = "/og-hero.jpg";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

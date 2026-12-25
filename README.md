@@ -156,8 +156,8 @@ servicios, proyectos, tarifas (USD/CUP) y contacto — en español (por defecto)
   dominio del portafolio antiguo (`portafolio-charli.vercel.app`), de modo
   que la imagen de la vista previa se resolvía contra el sitio equivocado.
   Corregido a `charli-ai-portfolio.vercel.app` (layout, sitemap y línea
-  `Sitemap:` en robots.txt) y `og.jpg` (1200×630) es una captura real del
-  hero; se retira el `og.png` de la gráfica antigua.
+  `Sitemap:` en robots.txt) y `og-hero.jpg` (1200×630) es una miniatura del
+  hero actual (sustituye al `og.jpg` antiguo, que mostraba el hero previo para evitar la caché de WhatsApp); se retira el `og.png` de la gráfica antigua.
 - **Tarjeta elástica 3D sin «problemas gráficos»**: era z-fighting clásico —
   las caras con la foto iban a solo 0.0006 unidades de la tapa plana del
   cuerpo extruido y ambas triangulaciones se peleaban el buffer de
