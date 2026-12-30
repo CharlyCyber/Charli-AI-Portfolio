@@ -1142,6 +1142,15 @@ Animación: Framer Motion + **motion** (scroll horizontal) + **GSAP ScrollTrigge
 
 ## 📜 Licencia y uso
 
-Proyecto de demostración con fines de portafolio. El contenido comercial
-pertenece a CHARLI AI. Los assets de terceros mantienen sus licencias
-(MIT / SIL OFL / Mixkit / Skiper UI).
+El código original de este repositorio está disponible bajo
+[PolyForm Noncommercial License 1.0.0](LICENSE). Su uso, modificación y
+redistribución solo se autorizan para fines no comerciales, según los términos
+de esa licencia. El uso comercial del código requiere una licencia escrita
+independiente de Charli Rodríguez.
+
+La marca CHARLI AI, el logotipo, la mascota alienígena, las fotografías y
+retratos personales, los recursos gráficos originales, los textos comerciales,
+las descripciones de servicios y las tarifas no están licenciados por este
+archivo y permanecen reservados. Los componentes, fuentes, vídeos y demás
+assets de terceros conservan sus licencias y atribuciones originales (MIT,
+SIL OFL, Mixkit, Skiper UI y las que correspondan).
