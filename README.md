@@ -29,6 +29,31 @@ servicios, proyectos, tarifas (USD/CUP) y contacto — en español (por defecto)
 > FlowingMenu: React Bits (flowing-menu.tsx, con extensión táctil propia) · Squares:
 > React Bits (squares.tsx)
 
+## ✨ Novedades v1.55 — Precios de lanzamiento: tarifas de entrada para quien está empezando
+
+- **Recalibración completa de precios** (v1.50 había subido la oferta a
+  niveles de agencia — $350/$600/$950 USD y $500–900 USD/mes — que no
+  encajaban con una etapa inicial): Web & Desarrollo baja a
+  **$150 / $250 / $400 USD** y **12.000 / 25.000 / 40.000 CUP**;
+  Impulso Digital (CUP) pasa de 9.500 a **7.500 CUP/mes** y Contenido
+  Global (USD) de $500–900 a **$150–250 USD/mes** (Esencial $150 ·
+  Pro $250).
+- **«Professional» y «Premium» se retiran** de los nombres de plan:
+  las tres escalas se llaman ahora Básica / Completa (la destacada) /
+  Avanzada en ambos idiomas y ambas monedas.
+- **El plan internacional promete lo que un solo principiante puede
+  entregar**: 8/12 piezas (antes 12/20), 4/8 textos (antes 8/12),
+  2/4 imágenes IA y 2/4 vídeos (antes 4/8), entregas por tandas
+  acordadas con 2 rondas de ajustes (antes semanales y 3 rondas) y un
+  calendario editorial sencillo (sin «dirección creativa»).
+- **El porqué va en la propia página**: la nota bajo las tarjetas web
+  declara en primera persona que son *precios de lanzamiento* —«estoy
+  empezando y construyendo mi portafolio… se revisarán a medida que
+  sume experiencia»— y la nota del plan USD lo refuerza. El pago
+  50/50 y el resto de condiciones no cambian.
+- Todos los importes viven en un único sitio,
+  `src/components/site/pricing-copy.ts`, sincronizados ES/EN.
+
 ## ✨ Novedades v1.54 — Auditoría de seguridad aplicada: Next 16.5.3 y 17 dependencias fuera
 
 - **Next 16.1.3 → 16.5.3**: cierra los 45 avisos de seguridad acumulados en el

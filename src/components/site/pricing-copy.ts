@@ -1,12 +1,12 @@
 /* ────────────────────────────────────────────────────────────────
-   Tarifas — contenido bilingüe (v1.51 · ES por defecto · EN)
+   Tarifas — contenido bilingüe (v1.55 · ES por defecto · EN)
    Todo el contenido comercial de la sección Tarifas vive aquí, por
    idioma: tarjetas de Web & Desarrollo (USD/CUP), planes mensuales
    de Contenido & Creatividad, servicios a cotizar (Automatización &
    Bots, Sistemas & Análisis), infraestructura, condiciones
    comerciales y textos de interfaz. pricing.tsx solo presenta.
    Los importes son idénticos en ambos idiomas; en inglés los miles
-   en CUP usan coma (20,000) en lugar de punto (20.000).
+   en CUP usan coma (25,000) en lugar de punto (25.000).
    ──────────────────────────────────────────────────────────────── */
 
 import {
@@ -134,7 +134,7 @@ export const PRICING: Record<Lang, PricingCopy> = {
       asyncText:
         "Cero reuniones innecesarias: envías tu brief en 2 minutos por Telegram/WhatsApp y recibes un prototipo vivo en 48 h.",
       webFootnote:
-        "El ecommerce, las reservas avanzadas, los backends personalizados y las automatizaciones extensas se presupuestan por separado. El presupuesto final depende de las integraciones y la complejidad.",
+        "Precios de lanzamiento: estoy empezando y construyendo mi portafolio, así que estas son tarifas de entrada para los primeros proyectos; se revisarán a medida que sume experiencia. El ecommerce, las reservas avanzadas, los backends personalizados y las automatizaciones extensas se presupuestan por separado. El presupuesto final depende de las integraciones y la complejidad.",
       conditionsTitle: "Condiciones comerciales",
       conditionsBadge: "Acuerdos claros",
       conditionsHint: "Toca o pasa el cursor por cada franja.",
@@ -163,7 +163,7 @@ export const PRICING: Record<Lang, PricingCopy> = {
       intl: [
         {
           name: "Landing Básica",
-          price: "$350",
+          price: "$150",
           currency: "USD",
           features: [
             "Diseño personalizado esencial",
@@ -174,8 +174,8 @@ export const PRICING: Record<Lang, PricingCopy> = {
           ],
         },
         {
-          name: "Landing Professional",
-          price: "$600",
+          name: "Landing Completa",
+          price: "$250",
           currency: "USD",
           features: [
             "Diseño personalizado",
@@ -188,11 +188,11 @@ export const PRICING: Record<Lang, PricingCopy> = {
           featured: true,
         },
         {
-          name: "Landing Premium",
-          price: "$950",
+          name: "Landing Avanzada",
+          price: "$400",
           currency: "USD",
           features: [
-            "Experiencia más elaborada",
+            "Diseño y estructura a medida, con mayor profundidad",
             "Motion avanzado e interacciones personalizadas",
             "Integraciones adicionales",
             "Refinamiento técnico",
@@ -203,7 +203,7 @@ export const PRICING: Record<Lang, PricingCopy> = {
       cu: [
         {
           name: "Landing Sencilla",
-          price: "20.000",
+          price: "12.000",
           currency: "CUP",
           features: [
             "Estructura esencial",
@@ -214,8 +214,8 @@ export const PRICING: Record<Lang, PricingCopy> = {
           ],
         },
         {
-          name: "Landing Intermedia",
-          price: "40.000",
+          name: "Landing Completa",
+          price: "25.000",
           currency: "CUP",
           features: [
             "Diseño personalizado, varias secciones",
@@ -227,8 +227,8 @@ export const PRICING: Record<Lang, PricingCopy> = {
           featured: true,
         },
         {
-          name: "Landing Premium",
-          price: "60.000",
+          name: "Landing Avanzada",
+          price: "40.000",
           currency: "CUP",
           features: [
             "Mayor profundidad de diseño y estructura",
@@ -279,7 +279,7 @@ export const PRICING: Record<Lang, PricingCopy> = {
         tag: "Plan Nacional",
         badge: "Tarifa de lanzamiento",
         name: "Impulso Digital",
-        price: "9.500",
+        price: "7.500",
         currency: "CUP/mes",
         description:
           "Para emprendedores y pequeños negocios que necesitan mantener una presencia visual activa y profesional.",
@@ -299,25 +299,25 @@ export const PRICING: Record<Lang, PricingCopy> = {
         tag: "Plan Internacional · Asíncrono",
         badge: "100 % asíncrono",
         name: "Contenido Global",
-        price: "$500–900",
+        price: "$150–250",
         currency: "USD/mes",
-        priceNote: "Esencial $500 · Pro $900 — según volumen de piezas y canales.",
+        priceNote: "Esencial $150 · Pro $250 — precio de lanzamiento, según volumen de piezas y canales.",
         description:
-          "Tu departamento creativo con IA, sin reuniones: envías el brief por Telegram o WhatsApp y recibes entregas semanales listas para publicar.",
+          "Un apoyo creativo con IA, sin reuniones: envías el brief por Telegram o WhatsApp y recibes las entregas listas para publicar.",
         features: [
           "Flujo 100 % asíncrono: brief en 2 minutos por Telegram/WhatsApp, cero reuniones innecesarias.",
           "Primera propuesta visual en 48 h tras recibir el brief.",
-          "Dirección creativa + calendario editorial mensual.",
-          "12 (Esencial) o 20 (Pro) piezas gráficas personalizadas, con su adaptación vertical a historias.",
-          "8 (Esencial) o 12 (Pro) textos publicitarios con llamadas a la acción.",
-          "4 (Esencial) u 8 (Pro) imágenes comerciales con IA a partir de tus referencias de producto.",
-          "4 (Esencial) u 8 (Pro) vídeos verticales estilo Motion Graphics.",
-          "Entregas semanales y hasta 3 rondas de ajustes por entrega, todo por mensaje.",
+          "Calendario editorial mensual sencillo.",
+          "8 (Esencial) o 12 (Pro) piezas gráficas personalizadas, con su adaptación vertical a historias.",
+          "4 (Esencial) o 8 (Pro) textos publicitarios con llamadas a la acción.",
+          "2 (Esencial) o 4 (Pro) imágenes comerciales con IA a partir de tus referencias de producto.",
+          "2 (Esencial) o 4 (Pro) vídeos verticales estilo Motion Graphics.",
+          "Entregas por tandas acordadas y hasta 2 rondas de ajustes por entrega, todo por mensaje.",
           "Resumen mensual con aprendizajes y próximos pasos.",
         ],
         ideal:
-          "marcas personales, ecommerce, agencias y empresas en EE. UU., Europa y Latinoamérica.",
-        videos: "4 (Esencial) u 8 (Pro) vídeos al mes por suscripción.",
+          "marcas personales, pequeños negocios y emprendimientos en Latinoamérica, Europa y EE. UU.",
+        videos: "2 (Esencial) o 4 (Pro) vídeos al mes por suscripción.",
       },
     },
     planLimits:
@@ -430,7 +430,7 @@ export const PRICING: Record<Lang, PricingCopy> = {
       asyncText:
         "Zero unnecessary meetings: send your brief in 2 minutes via Telegram/WhatsApp and get a live prototype in 48 h.",
       webFootnote:
-        "Ecommerce, advanced booking, custom backends and extensive automations are quoted separately. The final quote depends on integrations and complexity.",
+        "Launch pricing: I'm just starting out and building my portfolio, so these are entry-level rates for my first projects; they'll be revised as I gain experience. Ecommerce, advanced booking, custom backends and extensive automations are quoted separately. The final quote depends on integrations and complexity.",
       conditionsTitle: "Commercial terms",
       conditionsBadge: "Clear agreements",
       conditionsHint: "Tap or hover over each strip.",
@@ -459,7 +459,7 @@ export const PRICING: Record<Lang, PricingCopy> = {
       intl: [
         {
           name: "Basic Landing",
-          price: "$350",
+          price: "$150",
           currency: "USD",
           features: [
             "Essential custom design",
@@ -470,8 +470,8 @@ export const PRICING: Record<Lang, PricingCopy> = {
           ],
         },
         {
-          name: "Professional Landing",
-          price: "$600",
+          name: "Complete Landing",
+          price: "$250",
           currency: "USD",
           features: [
             "Custom design",
@@ -484,11 +484,11 @@ export const PRICING: Record<Lang, PricingCopy> = {
           featured: true,
         },
         {
-          name: "Premium Landing",
-          price: "$950",
+          name: "Advanced Landing",
+          price: "$400",
           currency: "USD",
           features: [
-            "A more elaborate experience",
+            "Custom design and structure with greater depth",
             "Advanced motion and custom interactions",
             "Additional integrations",
             "Technical refinement",
@@ -499,7 +499,7 @@ export const PRICING: Record<Lang, PricingCopy> = {
       cu: [
         {
           name: "Simple Landing",
-          price: "20,000",
+          price: "12,000",
           currency: "CUP",
           features: [
             "Essential structure",
@@ -510,8 +510,8 @@ export const PRICING: Record<Lang, PricingCopy> = {
           ],
         },
         {
-          name: "Standard Landing",
-          price: "40,000",
+          name: "Complete Landing",
+          price: "25,000",
           currency: "CUP",
           features: [
             "Custom design, multiple sections",
@@ -523,8 +523,8 @@ export const PRICING: Record<Lang, PricingCopy> = {
           featured: true,
         },
         {
-          name: "Premium Landing",
-          price: "60,000",
+          name: "Advanced Landing",
+          price: "40,000",
           currency: "CUP",
           features: [
             "Deeper design and structure",
@@ -574,7 +574,7 @@ export const PRICING: Record<Lang, PricingCopy> = {
         tag: "Cuba Plan",
         badge: "Launch pricing",
         name: "Digital Boost",
-        price: "9,500",
+        price: "7,500",
         currency: "CUP/mo",
         description:
           "For entrepreneurs and small businesses that need an active, professional visual presence.",
@@ -594,24 +594,24 @@ export const PRICING: Record<Lang, PricingCopy> = {
         tag: "International Plan · Async",
         badge: "100% async",
         name: "Global Content",
-        price: "$500–900",
+        price: "$150–250",
         currency: "USD/mo",
-        priceNote: "Essential $500 · Pro $900 — based on volume of pieces and channels.",
+        priceNote: "Essential $150 · Pro $250 — launch pricing based on volume of pieces and channels.",
         description:
-          "Your AI-powered creative department, no meetings: send your brief via Telegram or WhatsApp and get weekly deliveries ready to publish.",
+          "AI-powered creative support, no meetings: send your brief via Telegram or WhatsApp and get deliveries ready to publish.",
         features: [
           "100% async workflow: a 2-minute brief via Telegram/WhatsApp, zero unnecessary meetings.",
           "First visual proposal within 48 h of receiving your brief.",
-          "Creative direction + monthly editorial calendar.",
-          "12 (Essential) or 20 (Pro) custom graphic pieces, each adapted to vertical stories.",
-          "8 (Essential) or 12 (Pro) ad copies with calls to action.",
-          "4 (Essential) or 8 (Pro) AI product images based on your product references.",
-          "4 (Essential) or 8 (Pro) vertical Motion Graphics videos.",
-          "Weekly deliveries and up to 3 revision rounds per delivery, all by message.",
+          "Simple monthly editorial calendar.",
+          "8 (Essential) or 12 (Pro) custom graphic pieces, each adapted to vertical stories.",
+          "4 (Essential) or 8 (Pro) ad copies with calls to action.",
+          "2 (Essential) or 4 (Pro) AI product images based on your product references.",
+          "2 (Essential) or 4 (Pro) vertical Motion Graphics videos.",
+          "Deliveries in agreed batches and up to 2 revision rounds per delivery, all by message.",
           "Monthly recap with learnings and next steps.",
         ],
-        ideal: "personal brands, ecommerce, agencies and companies in the US, Europe and Latin America.",
-        videos: "4 (Essential) or 8 (Pro) videos per month per subscription.",
+        ideal: "personal brands, small businesses and startups in Latin America, Europe and the US.",
+        videos: "2 (Essential) or 4 (Pro) videos per month per subscription.",
       },
     },
     planLimits:
