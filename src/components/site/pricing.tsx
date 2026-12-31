@@ -103,8 +103,8 @@ const CATEGORY_NUMS: Record<Category, string> = {
 
 /* ── 02 · Contenido & Creatividad ───────────────────────────────
    v1.50: el plan internacional es una suscripción ASÍNCRONA real
-   ($500–$900 USD/mes, niveles Esencial/Pro). La especificación de
-   vídeos depende del plan visible. */
+   ($150–$250 USD/mes de lanzamiento, niveles Esencial/Pro).
+   La especificación de vídeos depende del plan visible. */
 const videoSpec = (lang: Lang, plan: ContentPlan): [string, string][] => {
   const { videoSpecKeys: k, videoSpecValues: v } = PRICING[lang].ui;
   return [
