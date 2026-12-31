@@ -29,6 +29,23 @@ servicios, proyectos, tarifas (USD/CUP) y contacto — en español (por defecto)
 > FlowingMenu: React Bits (flowing-menu.tsx, con extensión táctil propia) · Squares:
 > React Bits (squares.tsx)
 
+## ✨ Novedades v1.54 — Auditoría de seguridad aplicada: Next 16.5.3 y 17 dependencias fuera
+
+- **Next 16.1.3 → 16.5.3**: cierra los 45 avisos de seguridad acumulados en el
+  framework (4 críticos), y de paso sube `postcss` a 8.5.23 y `sharp` a 0.35.6,
+  que arrastraban sus propios avisos en `next/image`.
+- **17 dependencias eliminadas por no usarse** (`next-auth`, `next-intl`, `zod`,
+  `uuid`, `@mdxeditor/editor`, `@tanstack/react-query`, `@tanstack/react-table`,
+  `@dnd-kit/*`, `@hookform/resolvers`, `@reactuses/core`, `date-fns`,
+  `react-markdown`, `react-syntax-highlighter`, `zustand`, `z-ai-web-dev-sdk`):
+  eran el 80 % de los avisos fuera de Next y ninguna ejecutaba una línea.
+- **Cabeceras de seguridad realmente servidas** (`headers()` en `next.config.ts`):
+  CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`,
+  `Permissions-Policy` y `Cross-Origin-Opener-Policy`; además `poweredByHeader: false`.
+  Verificado con `curl -I` sobre el build de producción.
+- **`/api` de prueba eliminada de verdad** (el endpoint `Hello, world!` seguía vivo)
+  y **logs de Prisma sólo en desarrollo**.
+
 ## ✨ Novedades v1.53 — Tarjetas más ligeras y sin trazo entre secciones
 
 - **Tarjetas en móviles modestos**: se reducen de seis a dos segmentos de curvatura
@@ -452,11 +469,14 @@ reproducido y verificado emulando la preferencia en el navegador.
 
 ## ✨ Novedades v1.24 — Seguridad (checklist de 19 puntos) y rendimiento
 
-- **Cabeceras de seguridad**: CSP estricta autohospedada (variantes dev/prod),
-  `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` (giroscopio
-  libre para TiltedCard), HSTS. `frame-ancestors` a propósito sin fijar (el
-  panel de vista previa incrusta por iframe — en producción, añadir
-  `frame-ancestors 'none'`).
+- **Cabeceras de seguridad**: CSP autohospedada (variantes dev/prod),
+  `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS,
+  `X-Frame-Options`, `Cross-Origin-Opener-Policy`. `frame-ancestors 'self'`:
+  permite incrustar el propio sitio (vista previa) y bloquea el clickjacking de
+  terceros. Si el sitio no se incrusta nunca, puede endurecerse a `'none'`.
+  *Nota v1.54: entre v1.32 y v1.53 estas cabeceras se perdieron al rehacer
+  `next.config.ts`; no había ni `headers()` ni `vercel.json` ni middleware. Ya
+  están restauradas y verificadas sobre el build de producción.*
 - **Cero secretos**: sin claves hardcodeadas, `/api` de prueba eliminada,
   query-logs de Prisma sólo en desarrollo, `.env` fuera del ZIP con
   `.env.example` incluido.
